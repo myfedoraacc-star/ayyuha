@@ -1,0 +1,74 @@
+# SAT University: design
+
+Status: waiting for the owner's "build" command.
+
+## Why
+One user. 1360 on 5 Dec 2026, target 1500+ on 6 Mar 2027 (register by 19 Feb).
+Studies on a laptop in a cafe. Wants it to feel like a formal university course.
+Starting is the hard part; after getting going, quitting is unlikely.
+
+## Goals
+- Open the site, press one button, and today's class begins.
+- Courses and units laid out like Drive folders.
+- Original question bank at real-test tone, with explanations.
+- Roadmap to 6 Mar, attendance record, error log.
+
+## Not doing
+Accounts, sync, payments, marketing pages, badges or confetti, phone-first layout.
+Anti-goals: a menu to get lost in; copied College Board questions; a wrong answer key.
+
+## Screens
+1. Today: the class, its place in the roadmap, attendance, "Start class".
+2. Courses: Course > Unit > Notes / Practice / Unit quiz / Mistakes.
+3. Exam: passage left, question right (R&W); timer, mark for review,
+   cross out, question navigator, calculator and formula sheet (Math).
+4. Review: every miss with explanation; pick the reason; class completes after this.
+5. Roadmap and error log. Missed questions return in later warm-ups.
+
+## Class (about 60 min)
+3 easy warm-up questions, short unit notes, 12 timed questions, review.
+Minimum day: 5 questions plus their review, recorded as "short".
+Default 4 classes a week (owner can change).
+
+## Look
+Minimal and academic: white, one accent colour, lots of space, no decoration.
+Exam screen follows the digital test's working layout so test day is familiar.
+Own name, colours and type; no College Board logo, branding or pixel copy.
+Design work uses the ui-ux-pro-max, frontend-design and ui-design-review skills.
+
+## Courses (the 8 content areas; units are their skills)
+| Priority | Course | Band | Questions |
+|---|---|---|---|
+| 1 | Information and Ideas | 490-540 | 160 |
+| 2 | Algebra | 610-670 | 130 |
+| 3 | Craft and Structure | 610-670 | 90 |
+| 4 | Expression of Ideas | 610-670 | 70 |
+| 5 | Problem-Solving and Data Analysis | 610-670 | 70 |
+| - | Advanced Math | 680-800 | 30 |
+| - | Geometry and Trigonometry | 680-800 | 25 |
+| - | Standard English Conventions | 680-800 | 25 |
+
+Total 600 (about 15 per class over 40 classes). Mostly medium and hard.
+
+## Roadmap
+| Weeks | Dates | Focus |
+|---|---|---|
+| 1-4 | 28 Dec - 24 Jan | Information and Ideas, Algebra |
+| 5-7 | 25 Jan - 14 Feb | Craft, Expression, Data Analysis |
+| 8-10 | 15 Feb - 6 Mar | Official mocks in Bluebook, error log, light review |
+
+## Question quality
+Original only. Math answers checked by code. R&W answers solved a second time
+blind; disagreements are rewritten or dropped. A "flag question" button.
+Written unit by unit, one week ahead of the roadmap, Information and Ideas first.
+
+## Approaches
+- A (chosen): static site, progress in the browser with file backup. Least to set
+  up and break; no sync.
+- B: same plus Supabase login and sync. More moving parts for one user.
+- C: planner only, practice in College Board tools. No own question bank.
+
+## Technical (builder's call)
+Static HTML/CSS/JS, questions as JSON files, works offline after first load,
+answers saved on every click. Hosting: GitHub Pages if the repo allows it.
+To check at build time: calculator embedding terms (Desmos may need a key).
