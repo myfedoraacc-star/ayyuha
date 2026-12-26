@@ -140,30 +140,6 @@ function errorsView() {
     ${state.outside.length ? `<h2>From official practice</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
 }
 
-// The game (Rust, in game/) draws into its own element, which moves in and out of the page.
-const gameHost = document.createElement('div');
-gameHost.id = 'game';
-let game = null, gameLoading = null;
-const campusView = () => shell(`<h1>Campus</h1><div id="game-slot"></div>${window.EMBED ? '<p class="test-row"><button class="btn" data-act="test-rolls">Give me 20 test rolls</button> <span class="muted">Preview only. On your site, rolls come from classes.</span></p>' : ''}`, '#/campus');
-const paintDesk = () => document.documentElement.style.setProperty('--desk', state.game?.desk || '');
-async function loadGame() {
-  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'campus/campus.js'; s.onload = ok; s.onerror = () => no(new Error('campus.js')); document.head.append(s); });
-  await wasm_bindgen({ module_or_path: window.CAMPUS_WASM ? await window.CAMPUS_WASM() : 'campus/campus_bg.wasm' });
-  game = new wasm_bindgen.Campus(gameHost, state.game?.save || '', (text, desk) => { state.game = { save: text, desk }; save(); paintDesk(); });
-}
-async function mountGame() {
-  const slot = document.getElementById('game-slot');
-  if (!slot) return;
-  slot.append(gameHost);
-  if (!game) {
-    gameHost.innerHTML = '<p class="g-load">Loading your campus</p>';
-    try { await (gameLoading = gameLoading || loadGame()); }
-    catch (e) { console.warn(e); gameLoading = null; gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
-  }
-  game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join());
-  if (gameHost.isConnected) game.resume();
-}
-
 function settingsView() {
   const st = state.settings;
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
@@ -189,11 +165,13 @@ function render() {
   if (keep && key === lastView) document.getElementById(keep)?.focus({ preventScroll: true });
   if (p[0] !== 'class') closeCalc();
   lastView = key;
+  if (p[0] !== 'campus') closeDeal();
   mountGame();
   syncTimer();
 }
 
 const ACTIONS = {
+  ...DEAL,
   'test-rolls': () => game?.give(20),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
@@ -201,7 +179,7 @@ const ACTIONS = {
   practice: (e, d) => startExtra('practice', d.unit), quiz: (e, d) => startExtra('quiz', d.unit), mistakes: (e, d) => startExtra('mistakes', d.unit),
   exit: () => { save(); go('#/'); },
   calc: toggleCalc,
-  formulas: () => { ui.formulas = !ui.formulas; render(); },
+  formulas: () => { ui.formulas = !ui.formulas; paint(); },
   'hide-time': () => { ui.hideTime = !ui.hideTime; render(); },
   nav: () => { ui.nav = !ui.nav; render(); },
   jump: (e, d) => { state.session.pos = +d.k; ui.nav = ui.check = false; save(); render(); },
@@ -209,14 +187,14 @@ const ACTIONS = {
   next: () => { const s = state.session; ui.nav = false; if (s.pos < s.ids.length - 1) s.pos++; else ui.check = true; save(); render(); },
   'back-to-set': () => { ui.check = false; render(); },
   hl: addHighlight,
-  'hl-del': (e, d) => { if (!getSelection().isCollapsed) return; const s = state.session, id = document.getElementById('ptext').dataset.q; s.hl[id].splice(+d.k, 1); save(); render(); },
-  'hl-clear': () => { delete state.session.hl[document.getElementById('ptext').dataset.q]; save(); render(); },
+  'hl-del': (e, d) => { if (!getSelection().isCollapsed) return; const s = active(), id = document.getElementById('ptext').dataset.q; s.hl[id].splice(+d.k, 1); save(); paint(); },
+  'hl-clear': () => { delete active().hl[document.getElementById('ptext').dataset.q]; save(); paint(); },
   mark: () => { const s = state.session, id = s.ids[s.pos]; s.marked[id] = !s.marked[id]; save(); render(); },
   cross: (e, d) => {
-    const s = state.session, id = (s.phase === 'warmup' ? s.warm : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
+    const s = active(), id = (s.phase === 'warmup' ? s.warm : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
     s.crossed[id] = list.includes(k) ? list.filter((x) => x !== k) : [...list, k];
     if (s.crossed[id].includes(k) && String(s.ans[id]) === String(k)) delete s.ans[id];
-    save(); render(); document.querySelector(`.strike[data-k="${k}"]`)?.focus();
+    save(); paint(); document.querySelector(`.strike[data-k="${k}"]`)?.focus();
   },
   'warm-check': () => { const s = state.session, id = s.warm[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today()); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.explain')?.scrollIntoView({ block: 'nearest' }); },
   'warm-next': () => { const s = state.session; if (++s.pos >= s.warm.length) { s.pos = 0; s.phase = s.type === 'set' ? 'notes' : 'outside'; closeCalc(); } save(); render(); scrollTo(0, 0); },
@@ -224,7 +202,7 @@ const ACTIONS = {
   submit: submitMain,
   'rev-prev': () => { state.session.pos--; save(); render(); }, 'rev-next': () => { state.session.pos++; save(); render(); },
   finish,
-  flag: (e, d) => { const f = state.flagged, k = f.indexOf(d.id); if (k < 0) f.push(d.id); else f.splice(k, 1); save(); render(); },
+  flag: (e, d) => { const f = state.flagged, k = f.indexOf(d.id); if (k < 0) f.push(d.id); else f.splice(k, 1); save(); paint(); },
   'out-del': (e, d) => { state.session.out.misses.splice(+d.k, 1); save(); render(); },
   'outside-del': (e, d) => { state.outside.splice(+d.k, 1); save(); render(); },
   'drive-del': (e, d) => { delete state.settings.drive[d.id]; save(); render(); },
@@ -237,8 +215,8 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
-  const d = e.target.dataset, s = state.session;
-  if (d.choice) { s.ans[d.choice] = +e.target.value; s.crossed[d.choice] = (s.crossed[d.choice] || []).filter((k) => k !== +e.target.value); save(); render(); }
+  const d = e.target.dataset, s = active();
+  if (d.choice) { s.ans[d.choice] = +e.target.value; s.crossed[d.choice] = (s.crossed[d.choice] || []).filter((k) => k !== +e.target.value); save(); paint(); }
   else if (d.reason) { if (state.misses[d.reason]) state.misses[d.reason].reason = SAT.REASONS[+e.target.value]; save(); render(); }
   else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; save(); render(); }
   else if (d.set === 'time' && e.target.value) { state.settings.time = e.target.value; save(); }
@@ -251,7 +229,7 @@ document.addEventListener('change', async (e) => {
   }
 });
 document.addEventListener('input', (e) => {
-  const d = e.target.dataset, s = state.session;
+  const d = e.target.dataset, s = active();
   if (d.grid) { s.ans[d.grid] = e.target.value; save(); const c = document.getElementById('check'); if (c) c.disabled = !e.target.value; }
   if (d.out) { s.out[d.out] = e.target.value; save(); }
 });
@@ -269,6 +247,7 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=radio]), select')) addHighlight();
+  if (e.key === 'Escape' && dealOpen()) return DEAL['deal-close']();
   if (e.key === 'Escape' && ui.nav) { ui.nav = false; render(); document.getElementById('nav-btn')?.focus(); }
 });
 function routeChanged() { if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }

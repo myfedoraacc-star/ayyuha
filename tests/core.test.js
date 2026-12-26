@@ -64,6 +64,12 @@ test('backups from elsewhere are refused', () => {
   assert.ok(S.clean({ ...S.newState(), session: { warm: [], ids: ['al-l1-01'] } }).session);
   for (const x of [null, {}, { v: 1 }, [], { ...S.newState(), settings: {} }, { ...S.newState(), settings: { days: [1], drive: { a: 'javascript:alert(1)' } } }]) assert.ok(!S.validBackup(x));
 });
+const checkQuestion = (q) => {
+  assert.ok(S.units[q.skill] && q.q && q.why, q.id);
+  if (q.type === 'grid') return assert.ok(q.answer.length && q.answer.every((a) => !Number.isNaN(S.toNumber(a))) && q.trap, q.id);
+  assert.equal(new Set(q.choices).size, 4, q.id); assert.ok(q.answer >= 0 && q.answer < 4, q.id);
+  q.wrong.forEach((w, k) => assert.equal(!!w, k !== q.answer, q.id));
+};
 test('question bank is well formed', () => {
   assert.equal(S.questions.length, 135); assert.equal(Object.keys(S.byId).length, 135);
   for (const q of S.questions) {
@@ -77,4 +83,24 @@ test('question bank is well formed', () => {
     if (q.skill === 'evidence-data') assert.ok(q.figure, q.id);
     assert.ok((q.q.match(/\\\(/g) || []).length === (q.q.match(/\\\)/g) || []).length, q.id);
   }
+});
+test('game questions are well formed and picked by level', () => {
+  require('../js/data/q-game-verbal.js'); require('../js/data/q-game-math.js');
+  assert.equal(S.gameQuestions.length, 120);
+  S.gameQuestions.forEach((q) => { checkQuestion(q); if (!S.isMath(q)) assert.ok(q.passage, q.id); });
+  assert.ok(S.questions.every((q) => !S.gameQuestions.includes(q)) && !S.hasSet('transitions'), 'classes never use game questions');
+  const s = S.newState(), names = ['easy', 'medium', 'hard', 'expert'];
+  for (let level = 0; level < 4; level++) {
+    const used = [];
+    for (let i = 0; i < 120; i++) {
+      const id = S.pickGame(s, level, used, ['m'], '2027-01-20');
+      if (id.startsWith('gen:')) assert.match(id, /^gen:m:\d+$/); else { assert.equal(S.byId[id].level, names[level]); assert.ok(!used.includes(id), id); }
+      used.push(id);
+    }
+    // With nothing generated, old questions come back, but not the last few.
+    const again = S.pickGame(s, level, used, [], '2027-01-20');
+    assert.equal(S.byId[again].level, names[level]); assert.ok(!used.slice(-8).includes(again));
+  }
+  s.answers['ii-ci-04'] = { right: false, date: '2027-01-01', tries: 1 }; s.flagged = S.gameQuestions.filter((q) => q.level === 'medium').map((q) => q.id);
+  assert.equal(S.pickGame(s, 1, [], [], '2027-01-20'), 'ii-ci-04');
 });

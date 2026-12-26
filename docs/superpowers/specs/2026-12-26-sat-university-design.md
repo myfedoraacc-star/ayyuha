@@ -84,13 +84,17 @@ To check at build time: calculator embedding terms (Desmos may need a key).
   The owner can keep their own PDF exports in the unit's Drive folder.
 - **Calculator:** embed Desmos with the owner's own API key (desmos.com/my-api).
 
-## Campus game (26 Dec)
-- Collect 11 stones by random rolls, from 1 in 4 to 1 in 1000. Printed odds are exact.
-- 20 rolls per class, 10 per short class, 10 to start. Scores never matter, only showing up.
-- A missed class costs 10 rolls once its week is over; a make-up in the same week cancels it.
-  Unpaid cost carries over, capped at 10. Stones are never taken.
-- Fuse 3 spares into 1 of the next stone. Simulated with full attendance and fusing:
-  96% finish the set by class 39.
+## Campus game (26 Dec, second version)
+- A roll gives a sealed stone, 1 in 4 to 1 in 1000. Rarity sets the question: easy, medium, hard, expert.
+- Right wins the stone. Wrong cracks it; it can be repaired from the next day. Any question can be saved for later.
+- Every card stays in the inventory with its explanation.
+- Risk: stake a stone just won on a harder question for the next one up. Losing cracks the original.
+- Luck: 3 first-try answers in a row multiply rare odds by 1.5, 6 by 2. Printed odds always include it.
+- 6 rolls per class, 3 per short class, 10 to start. A missed class costs 3 after its week ends, never a stone.
+- Fuse 2 spares into a sealed stone of the next rarity. Simulated with full attendance and realistic
+  accuracy: about 14 questions per class, 99% finish the set.
+- Questions are original or generated. The @satashkent books were not used: they say they contain
+  real SAT exam questions and are not affiliated with College Board.
 - Each stone lights part of the campus; the story runs First year to Graduate. A stone can
   colour the campus and the desktop.
 - Visual rules from the owner: procedural models, emissive light, particles, reflections,

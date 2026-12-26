@@ -4,8 +4,12 @@ var SAT = {
   TEST_DAY: '2027-03-06',
   questions: [],
   byId: {},
+  gameQuestions: [],   // only for the campus game, so classes never repeat them
   addQuestions(list) {
     for (const q of list) { SAT.questions.push(q); SAT.byId[q.id] = q; }
+  },
+  addGameQuestions(list) {
+    for (const q of list) { SAT.gameQuestions.push(q); SAT.byId[q.id] = q; }
   },
 };
 
@@ -79,6 +83,21 @@ SAT.missedWeeks = (state, today) => {
     if (n) out.push([w, n]);
   }
   return out;
+};
+// Question for a rolled stone. level: 0 easy to 3 expert. used: question ids in the inventory, newest last.
+// makers: names of the generated math types for that level. Class questions join in a week after you answer them.
+SAT.pickGame = (state, level, used, makers, today, rnd = Math.random) => {
+  const name = ['easy', 'medium', 'hard', 'expert'][level], any = (l) => l[Math.floor(rnd() * l.length)];
+  const old = SAT.usable(state).filter((q) => state.answers[q.id] && SAT.daysBetween(state.answers[q.id].date, today) >= 7);
+  const pool = SAT.gameQuestions.concat(old).filter((q) => q.level === name && !state.flagged.includes(q.id));
+  const seen = new Set(used), fresh = pool.filter((q) => !seen.has(q.id));
+  const verbal = fresh.filter((q) => !SAT.isMath(q)), math = fresh.filter(SAT.isMath);
+  if (verbal.length && rnd() < 0.55) return any(verbal).id;
+  if (math.length && (level === 3 || rnd() < 0.6)) return any(math).id;
+  if (level === 3 && verbal.length) return any(verbal).id;
+  if (makers.length) return `gen:${any(makers)}:${Math.floor(rnd() * 1e9)}`;
+  const recent = new Set(used.slice(-8));
+  return any(pool.filter((q) => !recent.has(q.id)).concat(pool.length ? [] : SAT.questions)).id;
 };
 SAT.weekOf = (key) => Math.min(10, Math.max(1, Math.floor(SAT.daysBetween(SAT.START, key) / 7) + 1));
 

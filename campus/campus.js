@@ -16,6 +16,44 @@ let wasm_bindgen = (function(exports) {
             wasm.__wbg_campus_free(ptr, 0);
         }
         /**
+         * Record an answer. The stone moves when the page calls `reveal`.
+         * @param {number} k
+         * @param {boolean} right
+         * @param {number} day
+         * @returns {boolean}
+         */
+        answer(k, right, day) {
+            const ret = wasm.campus_answer(this.__wbg_ptr, k, right, day);
+            return ret !== 0;
+        }
+        /**
+         * @param {number} k
+         * @param {number} day
+         * @returns {boolean}
+         */
+        can_open(k, day) {
+            const ret = wasm.campus_can_open(this.__wbg_ptr, k, day);
+            return ret !== 0;
+        }
+        /**
+         * @param {number} k
+         * @returns {boolean}
+         */
+        can_risk(k) {
+            const ret = wasm.campus_can_risk(this.__wbg_ptr, k);
+            return ret !== 0;
+        }
+        /**
+         * Every card as "stone,state,day,risked,question", newest last.
+         * @returns {any[]}
+         */
+        cards() {
+            const ret = wasm.campus_cards(this.__wbg_ptr);
+            var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
          * For trying the game out in the preview.
          * @param {number} n
          */
@@ -31,15 +69,26 @@ let wasm_bindgen = (function(exports) {
             wasm.campus_load(this.__wbg_ptr, ptr0, len0);
         }
         /**
-         * `on_save(save, desktop_color)` runs after every change.
+         * Generator names for a level.
+         * @param {number} level
+         * @returns {any[]}
+         */
+        makers(level) {
+            const ret = wasm.campus_makers(this.__wbg_ptr, level);
+            var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
+         * `page` is the site's side: save(text, color), pick(stone, level) -> question id, deal(card), bag().
          * @param {HTMLElement} host
          * @param {string} save
-         * @param {Function} on_save
+         * @param {object} page
          */
-        constructor(host, save, on_save) {
+        constructor(host, save, page) {
             const ptr0 = passStringToWasm0(save, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.campus_new(host, ptr0, len0, on_save);
+            const ret = wasm.campus_new(host, ptr0, len0, page);
             if (ret[2]) {
                 throw takeFromExternrefTable0(ret[1]);
             }
@@ -47,8 +96,57 @@ let wasm_bindgen = (function(exports) {
             CampusFinalization.register(this, this.__wbg_ptr, this);
             return this;
         }
+        /**
+         * Stop drawing while a question covers the campus.
+         */
+        pause() {
+            wasm.campus_pause(this.__wbg_ptr);
+        }
+        /**
+         * A generated question as JSON, or nothing for an unknown name.
+         * @param {string} name
+         * @param {number} seed
+         * @returns {string | undefined}
+         */
+        question(name, seed) {
+            const val2 = +seed;
+            const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.campus_question(this.__wbg_ptr, ptr0, len0, val2);
+            let v3;
+            if (ret[0] !== 0) {
+                v3 = getStringFromWasm0(ret[0], ret[1]);
+                wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+            }
+            return v3;
+        }
         resume() {
             wasm.campus_resume(this.__wbg_ptr);
+        }
+        /**
+         * Back to the campus after a question: 1 won, 2 cracked, 0 neither.
+         * @param {number} how
+         */
+        reveal(how) {
+            wasm.campus_reveal(this.__wbg_ptr, how);
+        }
+        /**
+         * @param {number} k
+         * @returns {boolean}
+         */
+        risk(k) {
+            const ret = wasm.campus_risk(this.__wbg_ptr, k);
+            return ret !== 0;
+        }
+        /**
+         * "name|odds now|css colour|level" for each stone.
+         * @returns {any[]}
+         */
+        stones() {
+            const ret = wasm.campus_stones(this.__wbg_ptr);
+            var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
         }
         /**
          * `classes`: "0:0,1:1" (class:short). `missed`: "1:2" (finished week:missed classes).
@@ -87,6 +185,10 @@ let wasm_bindgen = (function(exports) {
                 getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
                 getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
             },
+            __wbg___wbindgen_is_function_4c000aa02c8b9599: function(arg0) {
+                const ret = typeof(arg0) === 'function';
+                return ret;
+            },
             __wbg___wbindgen_is_undefined_d7900680c4b516fa: function(arg0) {
                 const ret = arg0 === undefined;
                 return ret;
@@ -96,6 +198,14 @@ let wasm_bindgen = (function(exports) {
                 const ret = typeof(obj) === 'number' ? obj : undefined;
                 getDataViewMemory0().setFloat64((arg0 >>> 0) + 8 * 1, isLikeNone(ret) ? 0 : ret, true);
                 getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, !isLikeNone(ret), true);
+            },
+            __wbg___wbindgen_string_get_79aced79d7fa0b56: function(arg0, arg1) {
+                const obj = arg1;
+                const ret = typeof(obj) === 'string' ? obj : undefined;
+                var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                var len1 = WASM_VECTOR_LEN;
+                getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+                getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
             },
             __wbg___wbindgen_throw_a69a1cfc42edeaa0: function(arg0, arg1) {
                 throw new Error(getStringFromWasm0(arg0, arg1));
@@ -108,6 +218,10 @@ let wasm_bindgen = (function(exports) {
             },
             __wbg_addEventListener_a409fe8fd88372b4: function() { return handleError(function (arg0, arg1, arg2, arg3) {
                 arg0.addEventListener(getStringFromWasm0(arg1, arg2), arg3);
+            }, arguments); },
+            __wbg_apply_f09069e68215f397: function() { return handleError(function (arg0, arg1, arg2) {
+                const ret = arg0.apply(arg1, arg2);
+                return ret;
             }, arguments); },
             __wbg_attachShader_d664ca32e5767d3b: function(arg0, arg1, arg2) {
                 arg0.attachShader(arg1, arg2);
@@ -136,10 +250,6 @@ let wasm_bindgen = (function(exports) {
             __wbg_bufferData_95ae6348af061a5e: function(arg0, arg1, arg2, arg3, arg4) {
                 arg0.bufferData(arg1 >>> 0, getArrayU8FromWasm0(arg2, arg3), arg4 >>> 0);
             },
-            __wbg_call_1ed2cbd31c4fe009: function() { return handleError(function (arg0, arg1, arg2, arg3) {
-                const ret = arg0.call(arg1, arg2, arg3);
-                return ret;
-            }, arguments); },
             __wbg_clear_f2750d092fda23e3: function(arg0, arg1) {
                 arg0.clear(arg1 >>> 0);
             },
@@ -298,6 +408,10 @@ let wasm_bindgen = (function(exports) {
                 const ret = arg0.getUniformLocation(arg1, getStringFromWasm0(arg2, arg3));
                 return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
             },
+            __wbg_get_f60da4b03334108f: function() { return handleError(function (arg0, arg1) {
+                const ret = Reflect.get(arg0, arg1);
+                return ret;
+            }, arguments); },
             __wbg_id_8140ed1899b54381: function(arg0, arg1) {
                 const ret = arg1.id;
                 const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -366,6 +480,14 @@ let wasm_bindgen = (function(exports) {
             },
             __wbg_new_6c8302ee24a11b7b: function() {
                 const ret = new Object();
+                return ret;
+            },
+            __wbg_new_faf1c9a2329cf89c: function() {
+                const ret = new Array();
+                return ret;
+            },
+            __wbg_push_21a3ecbc3ed077b5: function(arg0, arg1) {
+                const ret = arg0.push(arg1);
                 return ret;
             },
             __wbg_querySelector_1bb510490c275978: function() { return handleError(function (arg0, arg1, arg2) {
@@ -457,16 +579,21 @@ let wasm_bindgen = (function(exports) {
                 console.warn(arg0);
             },
             __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-                // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64], shim_idx: 8, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+                // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64], shim_idx: 10, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
                 const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5e126738cf968927___convert__closures_____invoke___f64______true_);
                 return ret;
             },
             __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-                // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 7, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+                // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 9, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
                 const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5e126738cf968927___convert__closures_____invoke___web_sys_5e803fc2cdece4c2___features__gen_Event__Event______true_);
                 return ret;
             },
-            __wbindgen_generic_0000000000000003: function(arg0, arg1) {
+            __wbindgen_generic_0000000000000003: function(arg0) {
+                // Cast intrinsic for `F64 -> Externref`.
+                const ret = arg0;
+                return ret;
+            },
+            __wbindgen_generic_0000000000000004: function(arg0, arg1) {
                 // Cast intrinsic for `Ref(String) -> Externref`.
                 const ret = getStringFromWasm0(arg0, arg1);
                 return ret;
@@ -569,6 +696,17 @@ let wasm_bindgen = (function(exports) {
     function getArrayF32FromWasm0(ptr, len) {
         ptr = ptr >>> 0;
         return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+    }
+
+    function getArrayJsValueFromWasm0(ptr, len) {
+        ptr = ptr >>> 0;
+        const mem = getDataViewMemory0();
+        const result = [];
+        for (let i = ptr; i < ptr + 4 * len; i += 4) {
+            result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+        }
+        wasm.__externref_drop_slice(ptr, len);
+        return result;
     }
 
     function getArrayU8FromWasm0(ptr, len) {

@@ -176,7 +176,7 @@ function finish() {
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
-  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 10 : 20} rolls</mark> are waiting on your campus.</p>` : ''}
+  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 3 : 6} rolls</mark> are waiting on your campus.</p>` : ''}
     ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
 }
 
@@ -184,7 +184,7 @@ function doneView() {
 const hlBtn = document.getElementById('hl-btn');
 function selectedRange() {
   const box = document.getElementById('ptext'), sel = getSelection();
-  if (!box || !state.session || !sel.rangeCount || sel.isCollapsed) return null;
+  if (!box || !active() || !sel.rangeCount || sel.isCollapsed) return null;
   const r = sel.getRangeAt(0);
   if (!r.intersectsNode(box)) return null;
   const clip = document.createRange(); clip.selectNodeContents(box);
@@ -204,15 +204,15 @@ function showHlButton() {
   hlBtn.style.top = Math.max(8, Math.min(innerHeight - 120, r.rect.bottom + 10)) + 'px';
 }
 function addHighlight() {
-  const r = selectedRange(), s = state.session;
+  const r = selectedRange(), s = active();
   if (!r) return;
   s.hl = s.hl || {};
   s.hl[r.id] = SAT.addRange(s.hl[r.id] || [], r.a, r.b);
   getSelection().removeAllRanges(); hlBtn.hidden = true;
-  save(); render();
+  save(); paint();
 }
 function paintHighlights() {
-  const box = document.getElementById('ptext'), list = box && state.session?.hl?.[box.dataset.q];
+  const box = document.getElementById('ptext'), list = box && active()?.hl?.[box.dataset.q];
   if (!list) return;
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
   while (walk.nextNode()) nodes.push(walk.currentNode);
