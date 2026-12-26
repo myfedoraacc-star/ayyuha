@@ -22,9 +22,21 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const shell = (body, at) => `<a class="skip" href="#main" data-act="skip">Skip to content</a><header class="top"><a class="brand" href="#/">Ayyuha</a><nav aria-label="Main">${[['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/settings', 'Settings']]
-  .map(([h, t]) => `<a href="${h}" ${h === at ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></header>
-  ${saveFailed ? '<p class="warn" role="alert">This browser is not saving your progress. Leave private mode or free some space.</p>' : ''}<main class="page" id="main" tabindex="-1">${body}</main>`;
+const NAV = [['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/settings', 'Settings']];
+const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// Each page is a window. Its heading becomes the title bar, except on Today, where the class name is the headline.
+const shell = (body, at, side = '') => {
+  const head = at && at !== '#/' && body.match(/<h1>([\s\S]*?)<\/h1>/);
+  if (head) body = body.replace(head[0], '');
+  const left = SAT.daysBetween(today(), SAT.TEST_DAY), late = SAT.behind(state, today());
+  return `<a class="skip" href="#main" data-act="skip">Skip to content</a><header class="top"><a class="brand" href="#/">Ayyuha</a><nav aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}" ${h === at ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><span class="panel-clock" id="clock">${clockText()}</span></header>
+  ${saveFailed ? '<p class="warn" role="alert">This browser is not saving your progress. Leave private mode or free some space.</p>' : ''}
+  <div class="window"><div class="titlebar">${head ? `<h1 class="title">${head[1]}</h1>` : `<div class="title">${at === '#/' ? 'Today' : 'Ayyuha'}</div>`}${at === '#/' ? '' : `<a class="close" href="#/" aria-label="Close and go to Today">${icon('close')}</a>`}</div>
+  <div class="${side ? 'cols' : ''}">${side}<main class="page" id="main" tabindex="-1">${body}</main></div>
+  <p class="statusbar"><span>${late ? `${plural(late, 'class', 'classes')} behind the timetable` : 'On schedule'}, ${state.done.length} of ${SAT.plan.length} classes done</span>${left > 0 ? `<span><mark>${plural(left, 'day')} to the SAT</mark></span>` : ''}</p></div>`;
+};
+// Places sidebar, as in a file manager.
+const places = (id) => `<nav class="side" aria-label="Places">${['Reading and Writing', 'Math'].map((s) => `<strong>${s}</strong>${Object.values(SAT.courses).filter((c) => c.section === s).map((c) => `<a href="#/courses/${c.id}" ${c.id === id ? 'aria-current="true"' : ''}>${art('folder')}${esc(c.name)}</a>`).join('')}`).join('')}</nav>`;
 
 function nextDate() {
   const t = today(), did = state.done.some((c) => c.date === t);
@@ -47,24 +59,24 @@ function outline(cls) {
 }
 
 function todayView() {
-  const i = SAT.nextClass(state), t = today(), w = SAT.weekOf(t), left = SAT.daysBetween(t, SAT.TEST_DAY), late = SAT.behind(state, t);
+  const i = SAT.nextClass(state), t = today(), w = SAT.weekOf(t);
   const s = state.session;
   const cls = SAT.plan[i], c = cls && cls.unit && SAT.courses[SAT.units[cls.unit].course];
   const main = s ? `<h1>${esc(sessionTitle(s))}</h1><p class="lead">In progress. Your answers and time are saved.</p><div class="actions"><a class="btn primary big" href="#/class">Resume</a><button class="link" data-act="abandon">Discard it</button></div>`
     : i < 0 ? '<h1>Course complete</h1><p class="lead">All 39 classes are done. Keep your error log short and rest before the test.</p>'
-      : `<h1>${esc(SAT.className(cls))}</h1><p class="lead">Class ${i + 1} of ${SAT.plan.length}${c ? `, ${esc(c.name)}` : ''}. ${t > SAT.TEST_DAY ? '' : `Scheduled ${nextDateText()}.`}</p>
+      : `<h1>${esc(SAT.className(cls))}</h1><p class="lead"><mark>Class ${i + 1} of ${SAT.plan.length}</mark>${c ? `, ${esc(c.name)}` : ''}. ${t > SAT.TEST_DAY ? '' : `Scheduled ${nextDateText()}.`}</p>
         <div class="actions"><button class="btn primary big" data-act="start">Start class</button>${['mock', 'mockreview'].includes(cls.kind) ? '' : '<button class="link" data-act="start-short">Only have a few minutes? Take 5 questions</button>'}</div>
         <ol class="outline">${outline(cls).map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join('')}</ol>`;
   return shell(`<section class="hero">${main}</section>
-    <section><h2>Week ${w} attendance</h2>${attendanceRow(w)}<p class="muted">${late ? `${plural(late, 'class', 'classes')} behind the timetable.` : 'On schedule.'} ${left > 0 ? `${plural(left, 'day')} to the SAT on 6 March.` : left === 0 ? 'Test day is today.' : ''}</p></section>`, '#/');
+    <section><h2>Week ${w} attendance</h2>${attendanceRow(w)}</section>`, '#/');
 }
 
 const unitsOf = (c) => Object.values(SAT.units).filter((u) => u.course === c);
 const bankOf = (u) => SAT.questions.filter((q) => q.skill === u);
 const progress = (qs) => { const n = qs.filter((q) => state.answers[q.id]).length, r = qs.filter((q) => state.answers[q.id]?.right).length; return !qs.length ? 'Official practice' : n ? `${n} of ${qs.length} done, ${Math.round((100 * r) / n)}% correct` : `${plural(qs.length, 'question')}`; };
-const crumbs = (list) => `<nav class="crumbs" aria-label="Folders">${list.map(([h, t]) => (h ? `<a href="${h}">${esc(t)}</a>${icon('chevron')}` : `<span aria-current="page">${esc(t)}</span>`)).join('')}</nav>`;
-const row = (ic, href, name, info) => `<li><a class="file" href="${href}">${icon(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></a></li>`;
-const rowBtn = (ic, act, unit, name, info, off) => `<li><button class="file" data-act="${act}" data-unit="${unit}" ${off ? 'disabled' : ''}>${icon(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></button></li>`;
+const crumbs = (list) => `<nav class="crumbs" aria-label="Folders">${list.map(([h, t]) => (h ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`)).join('')}</nav>`;
+const row = (ic, href, name, info) => `<li><a class="file" href="${href}">${art(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></a></li>`;
+const rowBtn = (ic, act, unit, name, info, off) => `<li><button class="file" data-act="${act}" data-unit="${unit}" ${off ? 'disabled' : ''}>${art(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></button></li>`;
 const drive = (id) => {
   const url = state.settings.drive[id];
   return `<section class="drive"><h2>Google Drive</h2>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open in Drive${icon('out')}</a> <button class="link" data-act="drive-del" data-id="${id}">Remove link</button>`
@@ -73,13 +85,13 @@ const drive = (id) => {
 
 function coursesView() {
   const group = (s) => `<h2>${s}</h2><ul class="files">${Object.values(SAT.courses).filter((c) => c.section === s).map((c) => row('folder', `#/courses/${c.id}`, c.name, `<span>${c.weeks}</span><span>${progress(unitsOf(c.id).flatMap((u) => bankOf(u.id)))}</span>`)).join('')}</ul>`;
-  return shell(`<h1>Courses</h1>${group('Reading and Writing')}${group('Math')}`, '#/courses');
+  return shell(`<h1>Courses</h1>${group('Reading and Writing')}${group('Math')}`, '#/courses', places());
 }
 function courseView(id) {
   const c = SAT.courses[id];
   if (!c) return missing();
   return shell(`${crumbs([['#/courses', 'Courses'], [null, c.name]])}<h1>${esc(c.name)}</h1><p class="lead">About ${c.share}% of the ${c.section} section. ${c.weeks}.</p>
-    <ul class="files">${unitsOf(id).map((u) => row('folder', `#/unit/${u.id}`, u.name, `<span>${progress(bankOf(u.id))}</span>`)).join('')}</ul>${drive(id)}`, '#/courses');
+    <ul class="files">${unitsOf(id).map((u) => row('folder', `#/unit/${u.id}`, u.name, `<span>${progress(bankOf(u.id))}</span>`)).join('')}</ul>${drive(id)}`, '#/courses', places(id));
 }
 function unitView(id) {
   const u = SAT.units[id];
@@ -88,15 +100,15 @@ function unitView(id) {
   return shell(`${crumbs([['#/courses', 'Courses'], [`#/courses/${c.id}`, c.name], [null, u.name]])}<h1>${esc(u.name)}</h1>
     <ul class="files">${row('file', `#/unit/${id}/notes`, 'Notes', '<span>One page</span>')}
     ${qs.length ? rowBtn('pencil', 'practice', id, 'Practice', '<span>5 questions</span>') + rowBtn('clock', 'quiz', id, 'Unit quiz', '<span>8 random questions, timed</span>') + rowBtn('alert', 'mistakes', id, 'Mistakes', `<span>${miss ? plural(miss, 'question') : 'None'}</span>`, !miss) : ''}
-    <li><a class="file" href="${BANK}" target="_blank" rel="noopener">${icon('out')}<span class="name">Official questions</span><span class="info"><span>College Board</span></span></a></li></ul>
+    <li><a class="file" href="${BANK}" target="_blank" rel="noopener">${art('out')}<span class="name">Official questions</span><span class="info"><span>College Board</span></span></a></li></ul>
     ${qs.length ? '' : '<p class="muted">This unit has no site questions yet. Its classes use the official question bank.</p>'}
-    <section><h2>Official question bank filters</h2>${filters(u)}</section>${drive(id)}`, '#/courses');
+    <section><h2>Official question bank filters</h2>${filters(u)}</section>${drive(id)}`, '#/courses', places(u.course));
 }
 function unitNotesView(id) {
   const u = SAT.units[id];
   if (!u) return missing();
   const c = SAT.courses[u.course];
-  return shell(`${crumbs([['#/courses', 'Courses'], [`#/courses/${c.id}`, c.name], [`#/unit/${id}`, u.name], [null, 'Notes']])}<div class="notes"><h1>${esc(u.name)}</h1>${notesBody(u)}</div>`, '#/courses');
+  return shell(`${crumbs([['#/courses', 'Courses'], [`#/courses/${c.id}`, c.name], [`#/unit/${id}`, u.name], [null, 'Notes']])}<div class="notes"><h1>${esc(u.name)}</h1>${notesBody(u)}</div>`, '#/courses', places(u.course));
 }
 const missing = () => shell('<h1>Page not found</h1><p><a href="#/courses">Go to Courses</a></p>', '');
 
@@ -232,4 +244,5 @@ function routeChanged() { if (route() !== '#/class') ui.last = null; ui.nav = ui
 addEventListener('hashchange', () => { if (!window.EMBED) routeChanged(); });
 addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
 if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clockText(); }, 10000);
 render();

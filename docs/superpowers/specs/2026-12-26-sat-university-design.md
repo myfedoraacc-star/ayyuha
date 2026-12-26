@@ -32,7 +32,8 @@ Minimum day: 5 questions plus their review, recorded as "short".
 Default 4 classes a week (owner can change).
 
 ## Look
-Minimal and academic: white, one accent colour, lots of space, no decoration.
+Inspired by the XFCE desktop: top panel with clock, grey window frames, a places
+sidebar and yellow folders. Yellow marks what matters: next step, selection, key idea.
 Exam screen follows the digital test's working layout so test day is familiar.
 Own name, colours and type; no College Board logo, branding or pixel copy.
 Design work uses the ui-ux-pro-max, frontend-design and ui-design-review skills.

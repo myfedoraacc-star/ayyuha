@@ -73,7 +73,7 @@ function questionBody(s, id, head, after = '') {
 function explain(s, id) {
   const q = SAT.byId[id], g = s.ans[id], right = SAT.isRight(q, g);
   const trap = right ? '' : q.type === 'grid' ? q.trap : answered(s, id) ? q.wrong[g] : '';
-  return `<div class="explain"><h3>${right ? 'Why it is right' : 'What the answer rests on'}</h3>${paras(q.why)}${trap ? `<h3>${q.type === 'grid' ? 'Common error' : `Why ${LETTERS[g]} is wrong`}</h3>${paras(trap)}` : ''}</div>`;
+  return `<div class="explain"><h3><mark>${right ? 'Why it is right' : 'What the answer rests on'}</mark></h3>${paras(q.why)}${trap ? `<h3>${q.type === 'grid' ? 'Common error' : `Why ${LETTERS[g]} is wrong`}</h3>${paras(trap)}` : ''}</div>`;
 }
 
 function warmupView(s) {
@@ -86,7 +86,7 @@ function warmupView(s) {
     : `<button class="btn primary" id="check" data-act="warm-check" ${answered(s, id) ? '' : 'disabled'}>Check</button>`}</div></footer></div>`;
 }
 
-const notesBody = (u) => `<p class="lead">${rich(u.idea)}</p><h2>Method</h2><ol class="steps">${u.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><h2>Traps to expect</h2><ul class="steps">${u.traps.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
+const notesBody = (u) => `<p class="lead"><mark>${rich(u.idea)}</mark></p><h2>Method</h2><ol class="steps">${u.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><h2>Traps to expect</h2><ul class="steps">${u.traps.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
 
 function notesView(s) {
   const u = SAT.units[s.unit];
@@ -123,7 +123,7 @@ const missedIds = (s) => s.ids.filter((id) => !SAT.isRight(SAT.byId[id], s.ans[i
 
 function reviewView(s) {
   const miss = missedIds(s), right = s.ids.length - miss.length;
-  if (!miss.length) return `${bar(s)}<main class="page narrow"><h1>${s.ids.length} of ${s.ids.length} correct</h1><p>Nothing to review.</p><div class="actions"><button class="btn primary big" data-act="finish">Finish</button></div></main>`;
+  if (!miss.length) return `${bar(s)}<main class="page narrow"><h1><mark>${s.ids.length} of ${s.ids.length} correct</mark></h1><p>Nothing to review.</p><div class="actions"><button class="btn primary big" data-act="finish">Finish</button></div></main>`;
   const id = miss[s.pos], m = state.misses[id] || {}, open = miss.filter((x) => state.misses[x] && !state.misses[x].reason).length;
   const head = `<div class="q-head"><span class="num">${s.ids.indexOf(id) + 1}</span><span>${answered(s, id) ? 'Missed' : 'Not answered'}</span></div>`;
   const after = `${explain(s, id)}<fieldset class="reasons"><legend>Why did you miss it?</legend>${SAT.REASONS.map((r, k) => `<label><input type="radio" name="reason" id="r${k}" value="${k}" data-reason="${id}" ${m.reason === r ? 'checked' : ''}>${r}</label>`).join('')}</fieldset>
@@ -176,7 +176,7 @@ function finish() {
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
-  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'}</p>` : ''}
+  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'}</p>` : ''}
     ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions"><a class="btn primary big" href="#/">Back to Today</a></div>`, '');
 }
 
