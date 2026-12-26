@@ -1,9 +1,10 @@
 # SAT University: design
 
-Status: waiting for the owner's "build" command.
+Status: first version built 26 Dec 2026. Site questions cover weeks 1-4 (135);
+later units use the official question bank until their questions are written.
 
 ## Why
-One user. 1360 on 5 Dec 2026, target 1500+ on 6 Mar 2027 (register by 19 Feb).
+One user. Test on 6 Mar 2027 (register by 19 Feb).
 Studies on a laptop in a cafe. Wants it to feel like a formal university course.
 Starting is the hard part; after getting going, quitting is unlikely.
 
@@ -37,16 +38,16 @@ Own name, colours and type; no College Board logo, branding or pixel copy.
 Design work uses the ui-ux-pro-max, frontend-design and ui-design-review skills.
 
 ## Courses (the 8 content areas; units are their skills)
-| Priority | Course | Band | Questions |
-|---|---|---|---|
-| 1 | Information and Ideas | 490-540 | 160 |
-| 2 | Algebra | 610-670 | 130 |
-| 3 | Craft and Structure | 610-670 | 90 |
-| 4 | Expression of Ideas | 610-670 | 70 |
-| 5 | Problem-Solving and Data Analysis | 610-670 | 70 |
-| - | Advanced Math | 680-800 | 30 |
-| - | Geometry and Trigonometry | 680-800 | 25 |
-| - | Standard English Conventions | 680-800 | 25 |
+| Priority | Course | Questions |
+|---|---|---|
+| 1 | Information and Ideas | 160 |
+| 2 | Algebra | 130 |
+| 3 | Craft and Structure | 90 |
+| 4 | Expression of Ideas | 70 |
+| 5 | Problem-Solving and Data Analysis | 70 |
+| - | Advanced Math | 30 |
+| - | Geometry and Trigonometry | 25 |
+| - | Standard English Conventions | 25 |
 
 Total 600 (about 15 per class over 40 classes). Mostly medium and hard.
 

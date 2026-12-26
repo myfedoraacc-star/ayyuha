@@ -1,0 +1,216 @@
+// State, pages, routing and events.
+const KEY = 'ayyuha-sat';
+let saveFailed = false;
+const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return SAT.validBackup(s) ? SAT.clean(s) : SAT.newState(); } catch { return SAT.newState(); } };
+let state = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; } };
+const today = () => SAT.dateKey(new Date());
+const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
+const app = document.getElementById('app');
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+const shell = (body, at) => `<a class="skip" href="#main" data-act="skip">Skip to content</a><header class="top"><a class="brand" href="#/">Ayyuha</a><nav aria-label="Main">${[['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/settings', 'Settings']]
+  .map(([h, t]) => `<a href="${h}" ${h === at ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></header>
+  ${saveFailed ? '<p class="warn" role="alert">This browser is not saving your progress. Leave private mode or free some space.</p>' : ''}<main class="page" id="main" tabindex="-1">${body}</main>`;
+
+function nextDate() {
+  const t = today(), did = state.done.some((c) => c.date === t);
+  return SAT.classDates(state.settings.days).find((d) => (did ? d > t : d >= t));
+}
+const nextDateText = () => {
+  const d = nextDate();
+  return !d ? 'any time before test day' : (d === today() ? 'today' : day(d, { weekday: 'long', day: 'numeric', month: 'long' })) + ' at ' + esc(state.settings.time);
+};
+const STATUS = { present: 'Present', short: 'Short', missed: 'Missed', today: 'Today', upcoming: 'Upcoming' };
+const attendanceRow = (w) => `<ol class="attend">${SAT.attendance(state, w, today()).map((a) => `<li class="${a.status}"><span>${day(a.date, { weekday: 'short' })} ${shortDate(a.date)}</span><strong>${STATUS[a.status]}</strong></li>`).join('')}</ol>`;
+
+function outline(cls) {
+  const k = SAT.kind(cls);
+  return { set: [['Warm-up', '3 easier questions, no timer'], ['Notes', 'One page'], ['Timed set', `12 questions, ${SAT.courses[SAT.units[cls.unit]?.course]?.section === 'Math' ? 20 : 14} minutes`], ['Review', 'Every miss']],
+    official: [['Warm-up', '3 easier questions, no timer'], ['Official questions', '12 on College Board\'s site'], ['Log', 'Score and misses']],
+    errors: [['Timed set', '12 questions from your error log, then hard ones'], ['Review', 'Every miss']],
+    mock: [['Full test', 'In the Bluebook app, about 2 hours 15 minutes'], ['Log', 'Both section scores']],
+    mockreview: [['Review', 'Every miss in the practice test'], ['Log', 'Each miss and its reason']] }[k];
+}
+
+function todayView() {
+  const i = SAT.nextClass(state), t = today(), w = SAT.weekOf(t), left = SAT.daysBetween(t, SAT.TEST_DAY), late = SAT.behind(state, t);
+  const s = state.session;
+  const cls = SAT.plan[i], c = cls && cls.unit && SAT.courses[SAT.units[cls.unit].course];
+  const main = s ? `<h1>${esc(sessionTitle(s))}</h1><p class="lead">In progress. Your answers and time are saved.</p><div class="actions"><a class="btn primary big" href="#/class">Resume</a><button class="link" data-act="abandon">Discard it</button></div>`
+    : i < 0 ? '<h1>Course complete</h1><p class="lead">All 39 classes are done. Keep your error log short and rest before the test.</p>'
+      : `<h1>${esc(SAT.className(cls))}</h1><p class="lead">Class ${i + 1} of ${SAT.plan.length}${c ? `, ${esc(c.name)}` : ''}. ${t > SAT.TEST_DAY ? '' : `Scheduled ${nextDateText()}.`}</p>
+        <div class="actions"><button class="btn primary big" data-act="start">Start class</button>${['mock', 'mockreview'].includes(cls.kind) ? '' : '<button class="link" data-act="start-short">Only have a few minutes? Take 5 questions</button>'}</div>
+        <ol class="outline">${outline(cls).map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join('')}</ol>`;
+  return shell(`<section class="hero">${main}</section>
+    <section><h2>Week ${w} attendance</h2>${attendanceRow(w)}<p class="muted">${late ? `${plural(late, 'class', 'classes')} behind the timetable.` : 'On schedule.'} ${left > 0 ? `${plural(left, 'day')} to the SAT on 6 March.` : left === 0 ? 'Test day is today.' : ''}</p></section>`, '#/');
+}
+
+const unitsOf = (c) => Object.values(SAT.units).filter((u) => u.course === c);
+const bankOf = (u) => SAT.questions.filter((q) => q.skill === u);
+const progress = (qs) => { const n = qs.filter((q) => state.answers[q.id]).length, r = qs.filter((q) => state.answers[q.id]?.right).length; return !qs.length ? 'Official practice' : n ? `${n} of ${qs.length} done, ${Math.round((100 * r) / n)}% correct` : `${plural(qs.length, 'question')}`; };
+const crumbs = (list) => `<nav class="crumbs" aria-label="Folders">${list.map(([h, t]) => (h ? `<a href="${h}">${esc(t)}</a>${icon('chevron')}` : `<span aria-current="page">${esc(t)}</span>`)).join('')}</nav>`;
+const row = (ic, href, name, info) => `<li><a class="file" href="${href}">${icon(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></a></li>`;
+const rowBtn = (ic, act, unit, name, info, off) => `<li><button class="file" data-act="${act}" data-unit="${unit}" ${off ? 'disabled' : ''}>${icon(ic)}<span class="name">${esc(name)}</span><span class="info">${info}</span></button></li>`;
+const drive = (id) => {
+  const url = state.settings.drive[id];
+  return `<section class="drive"><h2>Google Drive</h2>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Open in Drive${icon('out')}</a> <button class="link" data-act="drive-del" data-id="${id}">Remove link</button>`
+    : `<form class="row" data-form="drive" data-id="${id}"><label class="field grow">Link to your folder for this<input name="url" type="url" required placeholder="https://drive.google.com/drive/folders/..."></label><button class="btn">Save link</button></form><p class="no" role="alert"></p>`}</section>`;
+};
+
+function coursesView() {
+  const group = (s) => `<h2>${s}</h2><ul class="files">${Object.values(SAT.courses).filter((c) => c.section === s).map((c) => row('folder', `#/courses/${c.id}`, c.name, `<span>${c.weeks}</span><span>${progress(unitsOf(c.id).flatMap((u) => bankOf(u.id)))}</span>`)).join('')}</ul>`;
+  return shell(`<h1>Courses</h1>${group('Reading and Writing')}${group('Math')}`, '#/courses');
+}
+function courseView(id) {
+  const c = SAT.courses[id];
+  if (!c) return missing();
+  return shell(`${crumbs([['#/courses', 'Courses'], [null, c.name]])}<h1>${esc(c.name)}</h1><p class="lead">About ${c.share}% of the ${c.section} section. ${c.weeks}.</p>
+    <ul class="files">${unitsOf(id).map((u) => row('folder', `#/unit/${u.id}`, u.name, `<span>${progress(bankOf(u.id))}</span>`)).join('')}</ul>${drive(id)}`, '#/courses');
+}
+function unitView(id) {
+  const u = SAT.units[id];
+  if (!u) return missing();
+  const c = SAT.courses[u.course], qs = bankOf(id), miss = qs.filter((q) => state.misses[q.id]).length;
+  return shell(`${crumbs([['#/courses', 'Courses'], [`#/courses/${c.id}`, c.name], [null, u.name]])}<h1>${esc(u.name)}</h1>
+    <ul class="files">${row('file', `#/unit/${id}/notes`, 'Notes', '<span>One page</span>')}
+    ${qs.length ? rowBtn('pencil', 'practice', id, 'Practice', '<span>5 questions</span>') + rowBtn('clock', 'quiz', id, 'Unit quiz', '<span>8 random questions, timed</span>') + rowBtn('alert', 'mistakes', id, 'Mistakes', `<span>${miss ? plural(miss, 'question') : 'None'}</span>`, !miss) : ''}
+    <li><a class="file" href="${BANK}" target="_blank" rel="noopener">${icon('out')}<span class="name">Official questions</span><span class="info"><span>College Board</span></span></a></li></ul>
+    ${qs.length ? '' : '<p class="muted">This unit has no site questions yet. Its classes use the official question bank.</p>'}
+    <section><h2>Official question bank filters</h2>${filters(u)}</section>${drive(id)}`, '#/courses');
+}
+function unitNotesView(id) {
+  const u = SAT.units[id];
+  if (!u) return missing();
+  const c = SAT.courses[u.course];
+  return shell(`${crumbs([['#/courses', 'Courses'], [`#/courses/${c.id}`, c.name], [`#/unit/${id}`, u.name], [null, 'Notes']])}<div class="notes"><h1>${esc(u.name)}</h1>${notesBody(u)}</div>`, '#/courses');
+}
+const missing = () => shell('<h1>Page not found</h1><p><a href="#/courses">Go to Courses</a></p>', '');
+
+function roadmapView() {
+  const now = SAT.weekOf(today()), next = SAT.nextClass(state);
+  const phases = { 1: 'Information and Ideas, Algebra', 5: 'Craft and Structure, Expression of Ideas, Data Analysis', 8: 'Practice tests, error log, light review' };
+  const weeks = Array.from({ length: 10 }, (_, k) => k + 1).map((w) => {
+    const from = SAT.addDays(SAT.START, (w - 1) * 7), to = w === 10 ? SAT.TEST_DAY : SAT.addDays(from, 6);
+    const items = SAT.plan.map((c, i) => [c, i]).filter(([, i]) => SAT.weekOfClass(i) === w);
+    const n = items.filter(([, i]) => state.done.some((d) => d.i === i)).length;
+    return `${phases[w] ? `<h2>${phases[w]}</h2>` : ''}<details class="week" ${w === now ? 'open' : ''}><summary><strong>Week ${w}</strong><span>${shortDate(from)} to ${shortDate(to)}</span><span>${n} of ${items.length} done</span></summary>
+      <ol class="classes">${items.map(([c, i]) => { const d = state.done.find((x) => x.i === i);
+        return `<li class="${d ? 'done' : i === next ? 'next' : ''}"><span class="n">${d ? icon('check') : i + 1}</span><span class="name">${esc(SAT.className(c))}${SAT.kind(c) === 'official' ? ' <span class="muted">(official questions)</span>' : ''}</span><span class="info">${d ? `${d.scores ? d.scores[0] + d.scores[1] : d.total ? `${d.right}/${d.total}` : 'Done'}${d.short ? ', short' : ''}` : i === next ? 'Next' : ''}</span></li>`; }).join('')}</ol>${attendanceRow(w)}</details>`;
+  }).join('');
+  const mocks = state.done.filter((d) => d.scores);
+  return shell(`<h1>Roadmap</h1><p class="lead">Ten weeks, 39 classes. SAT on Saturday 6 March 2027. Registration closes 19 February.</p>
+    ${mocks.length ? `<h2>Practice test scores</h2><table class="data"><thead><tr><th>Date</th><th>Reading and Writing</th><th>Math</th><th>Total</th></tr></thead><tbody>${mocks.map((m) => `<tr><th scope="row">${shortDate(m.date)}</th><td>${m.scores[0]}</td><td>${m.scores[1]}</td><td>${m.scores[0] + m.scores[1]}</td></tr>`).join('')}</tbody></table>` : ''}${weeks}`, '#/roadmap');
+}
+
+function errorsView() {
+  const list = Object.entries(state.misses).filter(([id]) => SAT.byId[id]).sort((a, b) => b[1].date.localeCompare(a[1].date));
+  const count = {};
+  [...list.map(([, m]) => m.reason), ...state.outside.map((m) => m.reason)].filter(Boolean).forEach((r) => { count[r] = (count[r] || 0) + 1; });
+  const why = Object.entries(count).sort((a, b) => b[1] - a[1]);
+  const preview = (q) => { const t = q.q.replace(/\n+/g, ' '); return SAT.isMath(q) ? rich(t) : esc(t); };
+  return shell(`<h1>Error log</h1>${!list.length && !state.outside.length ? '<p class="lead">No misses yet. Every question you miss lands here, returns in later warm-ups, and leaves after two correct answers in a row.</p>' : ''}
+    ${why.length ? `<h2>Why you miss</h2><table class="data"><thead><tr><th>Reason</th><th>Misses</th></tr></thead><tbody>${why.map(([r, n]) => `<tr><th scope="row">${esc(r)}</th><td>${n}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${list.length ? `<h2>From this site</h2><div class="actions"><button class="btn primary" data-act="mistakes" data-unit="">Practice ${plural(Math.min(12, list.length), 'missed question')}</button></div><ul class="log">${list.map(([id, m]) => `<li><div><strong>${esc(SAT.units[SAT.byId[id].skill].name)}</strong><p>${preview(SAT.byId[id])}</p></div><span class="info">${esc(m.reason || 'No reason yet')}<br>${shortDate(m.date)}</span></li>`).join('')}</ul>` : ''}
+    ${state.outside.length ? `<h2>From official practice</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
+}
+
+function settingsView() {
+  const st = state.settings;
+  return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
+    <fieldset class="days"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
+    <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
+    <section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
+    <section><h2>Backup</h2><p>Your progress lives only in this browser. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>
+    ${state.flagged.length ? `<section><h2>Reported questions</h2><p>These are left out of your classes. Send the IDs to Claude to get them fixed.</p><ul class="log">${state.flagged.map((id) => `<li><code>${esc(id)}</code><button class="link" data-act="flag" data-id="${esc(id)}">Put back</button></li>`).join('')}</ul></section>` : ''}`, '#/settings');
+}
+
+let lastView = '';
+function render() {
+  const p = location.hash.replace(/^#\/?/, '').split('/');
+  const keep = document.activeElement && document.activeElement.id, s = state.session;
+  const key = location.hash + (s ? s.phase + s.pos + ui.check : '');
+  const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
+  app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'settings' ? settingsView() : missing();
+  document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
+  typeset(app);
+  panes.forEach(([id, y]) => { const el = document.getElementById(id); if (el) el.scrollTop = y; });
+  if (keep && key === lastView) document.getElementById(keep)?.focus({ preventScroll: true });
+  if (p[0] !== 'class') closeCalc();
+  lastView = key;
+  syncTimer();
+}
+
+const ACTIONS = {
+  skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
+  start: () => startClass(false), 'start-short': () => startClass(true),
+  abandon: () => { if (confirm('Discard this class and its answers?')) { state.session = null; save(); render(); } },
+  practice: (e, d) => startExtra('practice', d.unit), quiz: (e, d) => startExtra('quiz', d.unit), mistakes: (e, d) => startExtra('mistakes', d.unit),
+  exit: () => { save(); go('#/'); },
+  calc: toggleCalc,
+  formulas: () => { ui.formulas = !ui.formulas; render(); },
+  'hide-time': () => { ui.hideTime = !ui.hideTime; render(); },
+  nav: () => { ui.nav = !ui.nav; render(); },
+  jump: (e, d) => { state.session.pos = +d.k; ui.nav = ui.check = false; save(); render(); },
+  prev: () => { state.session.pos--; ui.nav = false; save(); render(); },
+  next: () => { const s = state.session; ui.nav = false; if (s.pos < s.ids.length - 1) s.pos++; else ui.check = true; save(); render(); },
+  'back-to-set': () => { ui.check = false; render(); },
+  mark: () => { const s = state.session, id = s.ids[s.pos]; s.marked[id] = !s.marked[id]; save(); render(); },
+  cross: (e, d) => {
+    const s = state.session, id = (s.phase === 'warmup' ? s.warm : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
+    s.crossed[id] = list.includes(k) ? list.filter((x) => x !== k) : [...list, k];
+    if (s.crossed[id].includes(k) && String(s.ans[id]) === String(k)) delete s.ans[id];
+    save(); render(); document.querySelector(`.strike[data-k="${k}"]`)?.focus();
+  },
+  'warm-check': () => { const s = state.session, id = s.warm[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today()); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.explain')?.scrollIntoView({ block: 'nearest' }); },
+  'warm-next': () => { const s = state.session; if (++s.pos >= s.warm.length) { s.pos = 0; s.phase = s.type === 'set' ? 'notes' : 'outside'; closeCalc(); } save(); render(); scrollTo(0, 0); },
+  'begin-main': () => { state.session.phase = 'main'; save(); render(); scrollTo(0, 0); },
+  submit: submitMain,
+  'rev-prev': () => { state.session.pos--; save(); render(); }, 'rev-next': () => { state.session.pos++; save(); render(); },
+  finish,
+  flag: (e, d) => { const f = state.flagged, k = f.indexOf(d.id); if (k < 0) f.push(d.id); else f.splice(k, 1); save(); render(); },
+  'out-del': (e, d) => { state.session.out.misses.splice(+d.k, 1); save(); render(); },
+  'outside-del': (e, d) => { state.outside.splice(+d.k, 1); save(); render(); },
+  'drive-del': (e, d) => { delete state.settings.drive[d.id]; save(); render(); },
+  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = `ayyuha-sat-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+};
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACTIONS[b.dataset.act](e, b.dataset); });
+
+document.addEventListener('change', async (e) => {
+  const d = e.target.dataset, s = state.session;
+  if (d.choice) { s.ans[d.choice] = +e.target.value; s.crossed[d.choice] = (s.crossed[d.choice] || []).filter((k) => k !== +e.target.value); save(); render(); }
+  else if (d.reason) { if (state.misses[d.reason]) state.misses[d.reason].reason = SAT.REASONS[+e.target.value]; save(); render(); }
+  else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; save(); render(); }
+  else if (d.set === 'time' && e.target.value) { state.settings.time = e.target.value; save(); }
+  else if ('import' in d && e.target.files[0]) {
+    let b = null;
+    try { b = JSON.parse(await e.target.files[0].text()); } catch { /* handled below */ }
+    if (!SAT.validBackup(b)) document.getElementById('set-msg').textContent = 'That file is not a backup from this site. Nothing was changed.';
+    else if (confirm('Replace the progress in this browser with the backup?')) { state = SAT.clean(b); save(); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; }
+    e.target.value = '';
+  }
+});
+document.addEventListener('input', (e) => {
+  const d = e.target.dataset, s = state.session;
+  if (d.grid) { s.ans[d.grid] = e.target.value; save(); const c = document.getElementById('check'); if (c) c.disabled = !e.target.value; }
+  if (d.out) { s.out[d.out] = e.target.value; save(); }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, v = new FormData(f);
+  if (f.dataset.form === 'miss') { state.session.out.misses.push({ ref: v.get('ref').trim(), reason: v.get('reason') }); save(); render(); document.querySelector('[name=ref]').focus(); }
+  if (f.dataset.form === 'desmos') { state.settings.desmos = v.get('key').trim(); save(); location.reload(); }
+  if (f.dataset.form === 'drive') {
+    const url = v.get('url').trim();
+    if (!SAT.isDriveUrl(url)) { f.nextElementSibling.textContent = 'Paste a link that starts with https://drive.google.com'; return; }
+    state.settings.drive[f.dataset.id] = url; save(); render();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && ui.nav) { ui.nav = false; render(); document.getElementById('nav-btn')?.focus(); }
+});
+addEventListener('hashchange', () => { if (location.hash !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); });
+addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+render();

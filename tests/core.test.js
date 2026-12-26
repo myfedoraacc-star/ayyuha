@@ -1,0 +1,69 @@
+const test = require('node:test'), assert = require('node:assert');
+global.SAT = require('../js/core.js');
+require('../js/data/plan.js'); require('../js/data/q-information-ideas.js'); require('../js/data/q-algebra.js');
+const S = global.SAT, D = [1, 2, 4, 6];
+
+test('timetable: 39 classes, all before test day, one per planned class', () => {
+  const d = S.classDates(D);
+  assert.equal(d.length, 39); assert.equal(S.plan.length, 39);
+  assert.equal(d[0], '2026-12-28'); assert.ok(d.at(-1) < S.TEST_DAY);
+  for (const c of S.plan) assert.ok(!c.unit || S.units[c.unit], c.unit);
+});
+test('typed answers accept equal forms and reject junk', () => {
+  const q = { type: 'grid', answer: ['7/2', '3.5'] };
+  for (const a of ['7/2', '3.5', '3.50', '14/4', ' 3.5 ']) assert.ok(S.isRight(q, a), a);
+  for (const a of ['', '3.4', '7/', '1/0', 'x', '3..5', undefined]) assert.ok(!S.isRight(q, a), String(a));
+  assert.ok(S.isRight({ type: 'grid', answer: ['-4'] }, '−4'));
+  assert.ok(S.isRight({ answer: 0 }, 0)); assert.ok(!S.isRight({ answer: 0 }, undefined)); assert.ok(!S.isRight({ answer: 0 }, ''));
+});
+test('a miss leaves the log after two right answers in a row', () => {
+  const s = S.newState();
+  S.record(s, 'a', false, '2026-12-28'); s.misses.a.reason = 'Guessed'; S.record(s, 'a', true, '2026-12-30'); S.record(s, 'a', false, '2026-12-31');
+  assert.equal(s.misses.a.streak, 0); assert.equal(s.misses.a.reason, '');
+  S.record(s, 'a', true, '2027-01-01'); assert.ok(s.misses.a); S.record(s, 'a', true, '2027-01-02'); assert.ok(!s.misses.a);
+});
+test('attendance: present, short, missed, made up, early start', () => {
+  const s = S.newState();
+  s.done = [{ i: 0, date: '2026-12-26' }, { i: 1, date: '2026-12-29', short: true }];
+  assert.deepEqual(S.attendance(s, 1, '2027-01-01').map((a) => a.status), ['present', 'short', 'missed', 'upcoming']);
+  s.done.push({ i: 2, date: '2027-01-01' });
+  assert.deepEqual(S.attendance(s, 1, '2027-01-01').map((a) => a.status), ['present', 'short', 'present', 'upcoming']);
+  assert.equal(S.behind(S.newState(), '2026-12-28'), 0); assert.equal(S.behind(S.newState(), '2026-12-30'), 2);
+});
+test('every site class gets 3 warm-ups and 12 different questions; short gets 5', () => {
+  const s = S.newState();
+  for (const c of S.plan.filter((c) => S.kind(c) === 'set')) {
+    const w = S.pickWarmup(s, c.unit, '2027-01-01'), m = S.pickMain(s, c.unit, 12, w);
+    assert.equal(w.length, 3); assert.equal(m.length, 12, c.unit); assert.equal(new Set([...w, ...m]).size, 15);
+    assert.equal(S.pickMain(s, c.unit, 5, []).length, 5);
+    [...w, ...m].forEach((id) => S.record(s, id, true, '2027-01-01'));
+  }
+  assert.equal(S.plan.filter((c) => S.kind(c) === 'set').length, 9);
+});
+test('old misses return in warm-ups; reported questions never appear', () => {
+  const s = S.newState(), [a, b] = S.pickMain(s, 'systems', 2, []);
+  S.record(s, a, false, '2027-01-01'); S.record(s, b, false, '2027-01-01'); s.flagged = [b];
+  assert.ok(!S.pickWarmup(s, 'inequalities', '2027-01-02').includes(a));
+  const w = S.pickWarmup(s, 'inequalities', '2027-01-03');
+  assert.ok(w.includes(a) && !w.includes(b) && w.length === 3); assert.equal(S.pickErrors(s, 12, [])[0], a);
+});
+test('backups from elsewhere are refused', () => {
+  assert.ok(S.validBackup(S.newState()));
+  assert.equal(S.clean({ ...S.newState(), session: { warm: [], ids: ['gone'] } }).session, null);
+  assert.ok(S.clean({ ...S.newState(), session: { warm: [], ids: ['al-l1-01'] } }).session);
+  for (const x of [null, {}, { v: 1 }, [], { ...S.newState(), settings: {} }, { ...S.newState(), settings: { days: [1], drive: { a: 'javascript:alert(1)' } } }]) assert.ok(!S.validBackup(x));
+});
+test('question bank is well formed', () => {
+  assert.equal(S.questions.length, 135); assert.equal(Object.keys(S.byId).length, 135);
+  for (const q of S.questions) {
+    assert.ok(S.units[q.skill] && ['easy', 'medium', 'hard'].includes(q.level) && q.q && q.why, q.id);
+    if (q.type === 'grid') assert.ok(q.answer.length && q.answer.every((a) => !Number.isNaN(S.toNumber(a))) && q.trap, q.id);
+    else {
+      assert.equal(new Set(q.choices).size, 4, q.id); assert.ok(q.answer >= 0 && q.answer < 4, q.id);
+      q.wrong.forEach((w, k) => assert.equal(!!w, k !== q.answer, q.id));
+    }
+    if (!S.isMath(q)) assert.ok(q.passage, q.id);
+    if (q.skill === 'evidence-data') assert.ok(q.figure, q.id);
+    assert.ok((q.q.match(/\\\(/g) || []).length === (q.q.match(/\\\)/g) || []).length, q.id);
+  }
+});
