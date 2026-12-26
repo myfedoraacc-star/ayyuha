@@ -6,9 +6,8 @@ Progress is stored in the browser; use Settings > Backup to move or keep it.
 
 - Open `index.html`, or serve the folder with any static host.
 - `js/data/plan.js`: courses, unit notes, class order.
-- `js/data/q-*.js`: question banks. A unit with 15 questions automatically
-  gets site classes instead of official-practice classes. Add each new file to
-  `index.html` and `sw.js`.
+- `js/data/q-*.js`: the question bank, 635 questions. Classes, the Question bank page and Campus all draw from it.
+  Add each new file to `index.html` and `sw.js`.
 - `node --test tests/*.test.js` checks the logic and the banks;
   `python3 tools/check_algebra.py` recomputes every algebra answer.
 
@@ -22,7 +21,7 @@ stones have their own unlock scene, and students, a whale, a fox and an owl move
 - `game/src/rules.rs`: odds, rewards and penalties, with tests. The odds shown are the real odds.
 - `game/src/quiz.rs`: 21 kinds of generated math question. `tools/check_generated.py` solves them again from their text.
 - `game/src/shaders.rs`: carved surfaces, shadows and the rest of the look.
-- `js/data/q-game-*.js`: 500 questions used only by the game. `tools/make_game_math.py` writes
+- `js/data/q-game-*.js`: the 500 questions that Campus draws from. `tools/make_game_math.py` writes
   the second math file and `tools/check_game_math_2.py` answers it again from the printed text. `js/campus.js`: question card and inventory.
 - `game/models/`: Sculta scripts for the 3D models. `python3 game/models/build.py <sculta cli>` rebuilds them.
 - `game/build.sh`: runs the tests and rebuilds `campus/`.

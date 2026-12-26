@@ -1,4 +1,4 @@
-// A running class: warm-up, notes, timed set, review, or an official-practice page.
+// A running class: warm-up, notes, timed set, review, or the log page of a practice test.
 const ui = { nav: false, check: false, hideTime: false, formulas: false, last: null };
 let tick = null;
 
@@ -13,10 +13,7 @@ function startClass(short) {
     s.phase = short ? 'main' : 'warmup';
   } else if (kind === 'errors') {
     s.ids = SAT.pickErrors(state, short ? 5 : 12, []);
-  } else {
-    if (kind === 'official' && !short) s.warm = SAT.pickWarmup(state, cls.unit, today());
-    s.phase = s.warm.length ? 'warmup' : 'outside';
-  }
+  } else s.phase = 'outside';
   s.left = SAT.seconds(s.ids);
   begin(s);
 }
@@ -28,13 +25,18 @@ function startExtra(type, unit) {
       : pool.sort((a, b) => (state.answers[a.id] ? 1 : 0) - (state.answers[b.id] ? 1 : 0)).slice(0, 5).map((q) => q.id);
   if (ids.length) begin(newSession({ type, i: null, unit: unit || null, ids, left: SAT.seconds(ids) }));
 }
+// Practice from the question bank. Untimed shows each answer right away; timed works like a class set.
+function startBank(ids, timed) {
+  if (!ids.length) return;
+  begin(newSession({ type: 'bank', i: null, name: `Question bank: ${bankLabel()}`, ids, warm: timed ? [] : ids, phase: timed ? 'main' : 'warmup', left: SAT.seconds(ids) }));
+}
 function begin(s) {
   if (state.session) return ask('You have a class in progress. Leave it and lose its answers?', 'Leave it', () => { state.session = null; begin(s); });
   Object.assign(ui, { nav: false, check: false, last: null });
   state.session = s; save(); go('#/class');
 }
 
-const sessionTitle = (s) => ({ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type] ? `${{ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type]}${s.unit ? ': ' + SAT.units[s.unit].name : ''}` : SAT.className(SAT.plan[s.i]));
+const sessionTitle = (s) => s.name || ({ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type] ? `${{ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type]}${s.unit ? ': ' + SAT.units[s.unit].name : ''}` : SAT.className(SAT.plan[s.i]));
 const answered = (s, id) => s.ans[id] !== undefined && s.ans[id] !== '';
 const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
@@ -76,14 +78,16 @@ function explain(s, id) {
   return `<div class="explain"><h3><mark>${right ? 'Why it is right' : 'What the answer rests on'}</mark></h3>${paras(q.why)}${trap ? `<h3>${q.type === 'grid' ? 'Common error' : `Why ${LETTERS[g]} is wrong`}</h3>${paras(trap)}` : ''}</div>`;
 }
 
+const flagBtn = (id) => `<button class="link" data-act="flag" data-id="${id}">${state.flagged.includes(id) ? 'Question reported. Undo' : 'Report a problem with this question'}</button>`;
+
 function warmupView(s) {
   const id = s.warm[s.pos], q = SAT.byId[id], shown = s.checked[id];
-  const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><span>Warm-up, no timer</span></div>`;
-  const after = shown ? explain(s, id) : '';
+  const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><span>${s.type === 'bank' ? `${esc(SAT.units[q.skill].name)}, ${q.level}` : 'Warm-up, no timer'}</span></div>`;
+  const after = shown ? explain(s, id) + flagBtn(id) : '';
   return `<div class="exam">${bar(s, mathTools(id))}${ui.formulas && SAT.isMath(q) ? FORMULAS : ''}${questionBody(s, id, head, after)}
-    <footer class="exam-foot"><span></span><span class="muted">${s.pos + 1} of ${s.warm.length}</span><div>${shown
-    ? `<button class="btn primary" data-act="warm-next">${s.pos + 1 < s.warm.length ? 'Next' : 'Continue'}</button>`
-    : `<button class="btn primary" id="check" data-act="warm-check" ${answered(s, id) ? '' : 'disabled'}>Check</button>`}</div></footer></div>`;
+    <footer class="exam-foot">${s.type === 'bank' ? '<button class="btn" data-act="finish">Finish now</button>' : '<span></span>'}<span class="muted">${s.pos + 1} of ${s.warm.length}</span><div>${shown
+    ? `<button class="btn primary" data-act="warm-next">${s.pos + 1 < s.warm.length ? 'Next' : s.type === 'bank' ? 'Finish' : 'Continue'}</button>`
+    : `${s.type === 'bank' ? '<button class="btn quiet" data-act="warm-next">Skip</button>' : ''}<button class="btn primary" id="check" data-act="warm-check" ${answered(s, id) ? '' : 'disabled'}>Check</button>`}</div></footer></div>`;
 }
 
 const notesBody = (u) => `<p class="lead"><mark>${rich(u.idea)}</mark></p><h2>Method</h2><ol class="steps">${u.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><h2>Traps to expect</h2><ul class="steps">${u.traps.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
@@ -127,31 +131,25 @@ function reviewView(s) {
   const id = miss[s.pos], m = state.misses[id] || {}, open = miss.filter((x) => state.misses[x] && !state.misses[x].reason).length;
   const head = `<div class="q-head"><span class="num">${s.ids.indexOf(id) + 1}</span><span>${answered(s, id) ? 'Missed' : 'Not answered'}</span></div>`;
   const after = `${explain(s, id)}<fieldset class="reasons"><legend>Why did you miss it?</legend>${SAT.REASONS.map((r, k) => `<label><input type="radio" name="reason" id="r${k}" value="${k}" data-reason="${id}" ${m.reason === r ? 'checked' : ''}>${r}</label>`).join('')}</fieldset>
-    <button class="link" data-act="flag" data-id="${id}">${state.flagged.includes(id) ? 'Question reported. Undo' : 'Report a problem with this question'}</button>`;
+    ${flagBtn(id)}`;
   return `<div class="exam">${bar(s, `<span class="muted">${right} of ${s.ids.length} correct</span>`)}${questionBody(s, id, head, after)}
     <footer class="exam-foot"><button class="btn" data-act="rev-prev" ${s.pos ? '' : 'disabled'}>Back</button><span class="muted">Miss ${s.pos + 1} of ${miss.length}</span>
     ${s.pos + 1 < miss.length ? `<button class="btn primary" data-act="rev-next" ${m.reason ? '' : 'disabled'}>Next</button>` : `<button class="btn primary" data-act="finish" ${open ? 'disabled' : ''}>Finish</button>`}</footer></div>`;
 }
 
-// Practice that happens on College Board's own site.
-const BANK = 'https://mypractice.collegeboard.org/questionbank/search';
-const filters = (u) => {
-  const c = SAT.courses[u.course];
-  return `<dl class="filters"><dt>Assessment</dt><dd>SAT</dd><dt>Test</dt><dd>${esc(c.section)}</dd><dt>Domain</dt><dd>${esc(c.name)}</dd><dt>Skill</dt><dd>${esc(u.bank)}</dd><dt>Difficulty</dt><dd>${u.level}</dd></dl>`;
-};
+// Full practice tests are taken in the Bluebook app and logged here.
 function outsideView(s) {
-  const cls = SAT.plan[s.i], u = s.unit && SAT.units[s.unit], n = s.short ? 5 : 12;
+  const cls = SAT.plan[s.i];
   const link = (href, t) => `<a class="btn" href="${href}" target="_blank" rel="noopener">${t}${icon('out')}</a>`;
   const top = s.type === 'mock' ? `<h1>${esc(cls.name)}</h1><p>Take a full test in the Bluebook app, both sections, in one sitting. It takes about 2 hours 15 minutes. Pick one you have not seen.</p>`
-    : s.type === 'mockreview' ? `<h1>${esc(cls.name)}</h1><p>Open the score report in My Practice and go through every miss. Log each one below.</p>${link('https://mypractice.collegeboard.org/', 'Open My Practice')}`
-      : `<h1>${esc(u.name)}</h1><details><summary>Unit notes</summary>${notesBody(u)}</details><h2>Official questions</h2><p>Sign in to the Student Question Bank, set these filters and answer ${n} questions. Give yourself ${Math.round((n * (SAT.courses[u.course].section === 'Math' ? 95 : 71)) / 60)} minutes.</p>${filters(u)}${link(BANK, 'Open the question bank')}`;
-  const o = s.out || (s.out = { right: '', total: String(n), rw: '', math: '', misses: [] });
+    : `<h1>${esc(cls.name)}</h1><p>Open the score report in My Practice and go through every miss. Log each one below.</p>${link('https://mypractice.collegeboard.org/', 'Open My Practice')}`;
+  const o = s.out || (s.out = { rw: '', math: '', misses: [] });
   const field = (k, label, max, min = 0) => `<label class="field">${label}<input type="number" inputmode="numeric" min="${min}" max="${max}" step="${s.type === 'mock' ? 10 : 1}" data-out="${k}" value="${esc(o[k])}"></label>`;
-  const score = s.type === 'mock' ? `<div class="row">${field('rw', 'Reading and Writing score', 800, 200)}${field('math', 'Math score', 800, 200)}</div>` : s.type === 'official' ? `<div class="row">${field('right', 'Correct', 99)}${field('total', 'Answered', 99, 1)}</div>` : '';
+  const score = s.type === 'mock' ? `<div class="row">${field('rw', 'Reading and Writing score', 800, 200)}${field('math', 'Math score', 800, 200)}</div>` : '';
   const misses = s.type === 'mock' ? '' : `<h2>Your misses</h2><p class="muted">Add each one with its question ID or a few words, and the reason.</p>
     <ul class="miss-list">${o.misses.map((m, k) => `<li><span>${esc(m.ref)}</span><span class="muted">${esc(m.reason)}</span><button class="link" data-act="out-del" data-k="${k}" aria-label="Remove ${esc(m.ref)}">Remove</button></li>`).join('')}</ul>
     <form class="row" data-form="miss"><label class="field grow">Question<input name="ref" required maxlength="120" autocomplete="off"></label><label class="field">Reason<select name="reason">${SAT.REASONS.map((r) => `<option>${r}</option>`).join('')}</select></label><button class="btn">Add</button></form>`;
-  return `${bar(s)}<main class="page">${top}<h2>${s.type === 'mock' ? 'Your scores' : s.type === 'official' ? 'Your result' : 'Log'}</h2>${score}${misses}<p class="no" id="out-err" role="alert"></p><div class="actions"><button class="btn primary big" data-act="finish">Finish class</button></div></main>`;
+  return `${bar(s)}<main class="page">${top}<h2>${s.type === 'mock' ? 'Your scores' : 'Log'}</h2>${score}${misses}<p class="no" id="out-err" role="alert"></p><div class="actions"><button class="btn primary big" data-act="finish">Finish class</button></div></main>`;
 }
 
 function finish() {
@@ -159,27 +157,26 @@ function finish() {
   let right, total, scores;
   if (s.phase === 'outside') {
     const fail = (t) => { document.getElementById('out-err').textContent = t; };
-    if (s.type === 'official') {
-      right = Number(o.right); total = Number(o.total);
-      if (o.right === '' || !Number.isInteger(right) || !Number.isInteger(total) || right < 0 || total < 1 || right > total) return fail('Enter how many you answered and how many were correct.');
-    }
     if (s.type === 'mock') {
       scores = [Number(o.rw), Number(o.math)];
       if (scores.some((x) => !(x >= 200 && x <= 800 && x % 10 === 0))) return fail('Enter both section scores, from 200 to 800.');
     }
     state.outside.push(...o.misses.map((m) => ({ ...m, unit: s.unit, date: today() })));
-  } else { total = s.ids.length; right = total - missedIds(s).length; }
+  } else {
+    if (s.phase === 'warmup') s.ids = s.warm.filter((id) => s.checked[id]);   // bank practice counts only what was answered
+    if (!s.ids.length) { state.session = null; closeCalc(); save(); return go('#/bank'); }
+    total = s.ids.length; right = total - missedIds(s).length; }
   const result = { i: s.i, date: today(), short: s.short, right, total, scores };
   if (s.i !== null) state.done.push(result);
   SAT.addLog(state, s.i !== null ? `Class ${s.i + 1}: ${sessionTitle(s)}` : sessionTitle(s), SAT.score(result));
-  ui.last = { title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
+  ui.last = { type: s.type, title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
   state.session = null; closeCalc(); save(); render(); scrollTo(0, 0);
 }
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
   return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 3 : 6} rolls</mark> are waiting on your campus.</p>` : ''}
-    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
+    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : l.type === 'bank' ? '<a class="btn primary big" href="#/bank">Back to the question bank</a><a class="btn big" href="#/">Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
 }
 
 // Highlighter: select passage text, press Highlight (or H). Click a highlight to remove it.

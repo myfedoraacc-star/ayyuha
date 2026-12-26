@@ -101,7 +101,7 @@ function drawDeal() {
   } else if (s.review) foot = '<span></span><span></span><button class="btn primary" data-act="deal-bag">Back to inventory</button>';
   else foot = `<button class="btn" data-act="deal-close">${s.risked ? 'Decide later' : 'Save for later'}</button><span class="muted">${s.risked ? `Your ${esc(all[s.stone - 1].name)} is at stake` : ''}</span><button class="btn primary" id="check" data-act="deal-check" ${answered(s, id) ? '' : 'disabled'}>Answer</button>`;
   dealBox.innerHTML = `<div class="exam" style="--c:${st.color}"><header class="exam-bar deal-bar"><h1 id="deal-title" class="exam-title" tabindex="-1">${gem(st.color)}${esc(st.name)}<small>1 in ${st.odds}</small></h1><div></div><div class="exam-tools">${mathTools(id)}</div></header>
-    ${ui.formulas && SAT.isMath(q) ? FORMULAS : ''}${questionBody(s, id, head, after + (shown ? `${explain(s, id)}<button class="link" data-act="flag" data-id="${id}">${state.flagged.includes(id) ? 'Question reported. Undo' : 'Report a problem with this question'}</button>` : ''))}<footer class="exam-foot">${foot}</footer></div>`;
+    ${ui.formulas && SAT.isMath(q) ? FORMULAS : ''}${questionBody(s, id, head, after + (shown ? `${explain(s, id)}${flagBtn(id)}` : ''))}<footer class="exam-foot">${foot}</footer></div>`;
   paintHighlights(); typeset(dealBox);
   ['pane-a', 'pane-b'].forEach((p, i) => { const el = document.getElementById(p); if (el) el.scrollTop = tops[i]; });
   if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
@@ -138,6 +138,7 @@ const DEAL = {
     const name = stones()[s.stone].name;
     SAT.addLog(state, right ? `Won ${name}` : `Cracked ${s.risked ? stones()[s.stone - 1].name : name}`, SAT.units[SAT.byId[id].skill].name);
     game.answer(s.k, right, dayNumber());
+    if (!id.startsWith('gen:')) SAT.record(state, id, right, today());   // the question bank and the error log know it too
     s.right = right; s.checked[id] = true; s.fell = s.risked && !right; s.stone = cards()[s.k].stone;
     document.getElementById('live').textContent = right ? 'Right' : 'Not right';
     drawDeal(); dealBox.querySelector('.verdict')?.scrollIntoView({ block: 'center' });

@@ -2,14 +2,14 @@
 var SAT = {
   START: '2026-12-28',
   TEST_DAY: '2027-03-06',
-  questions: [],
+  questions: [],       // the whole question bank
   byId: {},
-  gameQuestions: [],   // only for the campus game, so classes never repeat them
+  gameQuestions: [],   // the part of the bank that the campus game draws from
   addQuestions(list) {
     for (const q of list) { SAT.questions.push(q); SAT.byId[q.id] = q; }
   },
   addGameQuestions(list) {
-    for (const q of list) { SAT.gameQuestions.push(q); SAT.byId[q.id] = q; }
+    SAT.addQuestions(list); SAT.gameQuestions.push(...list);
   },
 };
 
@@ -21,7 +21,7 @@ SAT.newState = () => ({
   done: [],      // {i, date, short, right, total, scores?}
   answers: {},   // qid -> {right, date, tries}
   misses: {},    // qid -> {date, reason, streak}
-  outside: [],   // misses from official questions: {ref, reason, unit, date}
+  outside: [],   // misses from full practice tests: {ref, reason, unit, date}
   flagged: [],
   session: null,
   log: [],       // history: {t: time in ms, what, note}, newest last
@@ -87,12 +87,12 @@ SAT.missedWeeks = (state, today) => {
   return out;
 };
 // Question for a rolled stone. level: 0 easy to 3 expert. used: question ids in the inventory, newest last.
-// makers: names of the generated math types for that level. The 500 game questions are used up first, and classes never use them.
+// makers: names of the generated math types for that level. The 500 game questions are used up first.
 SAT.pickGame = (state, level, used, makers, rnd = Math.random) => {
   const any = (l) => l[Math.floor(rnd() * l.length)], name = ['easy', 'medium', 'hard', 'expert'][level];
   const pool = SAT.gameQuestions.filter((q) => q.level === name && !state.flagged.includes(q.id));
-  const seen = new Set(used), fresh = pool.filter((q) => !seen.has(q.id));
-  if (fresh.length) return any(fresh).id;
+  const seen = new Set(used), left = pool.filter((q) => !seen.has(q.id)), fresh = left.filter((q) => !state.answers[q.id]);
+  if (left.length) return any(fresh.length ? fresh : left).id;   // questions met in class or in the bank come last
   // All of this level is used up. Never borrow from another level: make a new one, or bring back an old one.
   if (makers.length && (!pool.length || rnd() < 0.7)) return `gen:${any(makers)}:${Math.floor(rnd() * 1e9)}`;
   const recent = new Set(used.slice(-8));
@@ -138,8 +138,12 @@ SAT.addRange = (list, a, b) => {
 };
 
 SAT.usable = (state) => SAT.questions.filter((q) => !state.flagged.includes(q.id));
-SAT.hasSet = (unit) => SAT.questions.filter((q) => q.skill === unit).length >= 15;
-SAT.kind = (cls) => (cls.kind === 'study' ? (SAT.hasSet(cls.unit) ? 'set' : 'official') : cls.kind);
+SAT.LEVELS = ['easy', 'medium', 'hard', 'expert'];
+SAT.kind = (cls) => (cls.unit ? 'set' : cls.kind);
+// The question bank page. topic: '' for all, a course id or a unit id. levels: none ticked means any. show: all, new, done, missed.
+SAT.find = (state, { topic, levels, show }) => SAT.usable(state).filter((q) =>
+  (!topic || q.skill === topic || SAT.units[q.skill].course === topic) && (!levels.length || levels.includes(q.level)) &&
+  (show === 'new' ? !state.answers[q.id] : show === 'done' ? state.answers[q.id] : show === 'missed' ? state.misses[q.id] : true));
 
 SAT.pickWarmup = (state, unit, today) => {
   const all = SAT.usable(state);
@@ -152,10 +156,11 @@ SAT.pickWarmup = (state, unit, today) => {
 };
 
 SAT.pickMain = (state, unit, count, skip) => {
-  const pool = SAT.usable(state).filter((q) => q.skill === unit && q.level !== 'easy' && !skip.includes(q.id));
-  const order = { medium: 0, hard: 1 };
-  const fresh = pool.filter((q) => !state.answers[q.id]), seen = pool.filter((q) => state.answers[q.id]);
-  return fresh.concat(seen).slice(0, count).sort((a, b) => order[a.level] - order[b.level]).map((q) => q.id);
+  const course = SAT.units[unit].course, order = (q) => SAT.LEVELS.indexOf(q.level);
+  // New ones on the topic first, then its easy ones, then new ones from the same course, and only then repeats.
+  const rank = (q) => (q.skill !== unit ? (state.answers[q.id] ? 4 : 2) : state.answers[q.id] ? 3 : q.level === 'easy' ? 1 : 0);
+  return SAT.usable(state).filter((q) => SAT.units[q.skill].course === course && !skip.includes(q.id))
+    .sort((a, b) => rank(a) - rank(b)).slice(0, count).sort((a, b) => order(a) - order(b)).map((q) => q.id);
 };
 
 SAT.pickErrors = (state, count, skip) => {
@@ -199,6 +204,7 @@ SAT.clean = (s) => {
     s.log = [];
     for (const d of s.done) if (SAT.plan[d.i]) SAT.addLog(s, `Class ${d.i + 1}: ${SAT.className(SAT.plan[d.i])}`, SAT.score(d), new Date(d.date + 'T12:00').getTime());
   }
+  if (s.session?.type === 'official') s.session = null;   // classes on another site are gone
   if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;
 };

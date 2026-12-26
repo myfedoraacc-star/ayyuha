@@ -1,6 +1,7 @@
 const test = require('node:test'), assert = require('node:assert');
 global.SAT = require('../js/core.js');
 require('../js/data/plan.js'); require('../js/data/q-information-ideas.js'); require('../js/data/q-algebra.js');
+for (const f of ['verbal', 'math', 'verbal-2', 'math-2']) require(`../js/data/q-game-${f}.js`);
 const S = global.SAT, D = [1, 2, 4, 6];
 
 test('timetable: 39 classes, all before test day, one per planned class', () => {
@@ -44,7 +45,7 @@ test('every site class gets 3 warm-ups and 12 different questions; short gets 5'
     assert.equal(S.pickMain(s, c.unit, 5, []).length, 5);
     [...w, ...m].forEach((id) => S.record(s, id, true, '2027-01-01'));
   }
-  assert.equal(S.plan.filter((c) => S.kind(c) === 'set').length, 9);
+  assert.ok(S.plan.every((c) => !c.unit || S.kind(c) === 'set'), 'no class sends you to another site for its questions');
 });
 test('old misses return in warm-ups; reported questions never appear', () => {
   const s = S.newState(), [a, b] = S.pickMain(s, 'systems', 2, []);
@@ -71,9 +72,9 @@ const checkQuestion = (q) => {
   q.wrong.forEach((w, k) => assert.equal(!!w, k !== q.answer, q.id));
 };
 test('question bank is well formed', () => {
-  assert.equal(S.questions.length, 135); assert.equal(Object.keys(S.byId).length, 135);
+  assert.equal(S.questions.length, 635); assert.equal(Object.keys(S.byId).length, 635);
   for (const q of S.questions) {
-    assert.ok(S.units[q.skill] && ['easy', 'medium', 'hard'].includes(q.level) && q.q && q.why, q.id);
+    assert.ok(S.units[q.skill] && S.LEVELS.includes(q.level) && q.q && q.why, q.id);
     if (q.type === 'grid') assert.ok(q.answer.length && q.answer.every((a) => !Number.isNaN(S.toNumber(a))) && q.trap, q.id);
     else {
       assert.equal(new Set(q.choices).size, 4, q.id); assert.ok(q.answer >= 0 && q.answer < 4, q.id);
@@ -85,10 +86,8 @@ test('question bank is well formed', () => {
   }
 });
 test('game questions are well formed and picked by level', () => {
-  require('../js/data/q-game-verbal.js'); require('../js/data/q-game-math.js'); require('../js/data/q-game-verbal-2.js'); require('../js/data/q-game-math-2.js');
   assert.equal(S.gameQuestions.length, 500);
   S.gameQuestions.forEach((q) => { checkQuestion(q); if (!S.isMath(q)) assert.ok(q.passage, q.id); });
-  assert.ok(S.questions.every((q) => !S.gameQuestions.includes(q)) && !S.hasSet('transitions'), 'classes never use game questions');
   const s = S.newState(), names = ['easy', 'medium', 'hard', 'expert'];
   for (let level = 0; level < 4; level++) {
     const all = S.gameQuestions.filter((q) => q.level === names[level]).length, used = [];
@@ -117,4 +116,15 @@ test('the Desmos key never leaves, and merging loses no work', () => {
   assert.deepEqual(m.done.map((d) => d.i), [0, 1, 2]); assert.deepEqual(m.log.map((e) => e.what), ['both', 'b', 'a']);
   assert.equal(m.answers.x.tries, 2); assert.ok(m.answers.y && m.answers.z); assert.equal(m.game.save, 'g'); assert.equal(m.session, null);
   assert.equal(b.done.length, 2);
+});
+test('the question bank filters by topic, difficulty and progress', () => {
+  const s = S.newState(), f = (o) => S.find(s, { topic: '', levels: [], show: 'all', ...o });
+  assert.equal(f({}).length, 635);
+  assert.ok(f({ topic: 'algebra', levels: ['hard'] }).every((q) => S.units[q.skill].course === 'algebra' && q.level === 'hard'));
+  assert.equal(S.LEVELS.reduce((n, l) => n + f({ topic: 'transitions', levels: [l] }).length, 0), f({ topic: 'transitions' }).length);
+  for (const u of Object.keys(S.units)) assert.ok(f({ topic: u }).length >= 8, u);
+  const [a, b, c] = f({ topic: 'circles' }).map((q) => q.id);
+  S.record(s, a, true, '2027-01-01'); S.record(s, b, false, '2027-01-01'); s.flagged = [c];
+  assert.deepEqual(f({ show: 'done' }).map((q) => q.id).sort(), [a, b].sort()); assert.deepEqual(f({ show: 'missed' }).map((q) => q.id), [b]);
+  assert.equal(f({ show: 'new' }).length, 632); assert.ok(!f({}).some((q) => q.id === c));
 });

@@ -1,7 +1,7 @@
 # SAT University: design
 
-Status: first version built 26 Dec 2026. Site questions cover weeks 1-4 (135);
-later units use the official question bank until their questions are written.
+Status: first version built 26 Dec 2026. The bank has 635 questions
+and covers every unit, so no class needs another site for its questions.
 
 ## Why
 One user. Test on 6 Mar 2027 (register by 19 Feb).
@@ -78,10 +78,9 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 ## Additions (26 Dec)
 - **Google Drive:** every course and unit folder has an "Open in Drive" link to a
   folder the owner pastes in. No Google sign-in or API.
-- **Official questions:** not copied or scraped into the site or repo. Each unit
-  shows the College Board Student Question Bank filters (domain, skill,
-  difficulty), links there, and records the score and misses in the error log.
-  The owner can keep their own PDF exports in the unit's Drive folder.
+- **Question bank page:** all questions, filtered by topic, difficulty and progress, for untimed or timed practice.
+  A later class on a topic uses new questions first, then new ones from the same course, then repeats.
+- **Official questions:** not copied or scraped into the site or repo. Only the full practice tests are taken elsewhere.
 - **Calculator:** embed Desmos with the owner's own API key (desmos.com/my-api).
 
 ## Campus game (26 Dec, second version)

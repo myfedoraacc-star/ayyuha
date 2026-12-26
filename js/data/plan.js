@@ -13,10 +13,9 @@ SAT.courses = Object.fromEntries([
   course('geometry', 'Geometry and Trigonometry', 'Math', 15, 'Review, week 9'),
 ].map((c) => [c.id, c]));
 
-// bank: the skill name to tick in the official question bank. level: difficulty to tick.
 SAT.units = {};
-const unit = (course, id, name, idea, steps, traps, opt = {}) =>
-  (SAT.units[id] = { id, course, name, idea, steps, traps, bank: opt.bank || name, level: opt.level || 'Hard' });
+const unit = (course, id, name, idea, steps, traps) =>
+  (SAT.units[id] = { id, course, name, idea, steps, traps });
 
 unit('information-ideas', 'central-ideas', 'Central Ideas and Details',
   'The main idea is the one claim every other sentence is there to serve. A detail question only asks what the text says, never what seems likely.',
@@ -24,32 +23,28 @@ unit('information-ideas', 'central-ideas', 'Central Ideas and Details',
    'Find the turn: however, yet, but, in fact. The main idea usually sits right after it.',
    'For a detail question, put your finger on the exact words that answer it.',
    'Test your choice: does it cover the whole text, or only one sentence?'],
-  ['True, but only one part of the text', 'Too broad: a claim about the whole field', 'Right topic, wrong relationship between the ideas', 'Uses words from the text to say something the text does not'],
-  { level: 'Medium' });
+  ['True, but only one part of the text', 'Too broad: a claim about the whole field', 'Right topic, wrong relationship between the ideas', 'Uses words from the text to say something the text does not']);
 unit('information-ideas', 'evidence-text', 'Command of Evidence: Textual',
   'You are matching evidence to one exact claim. The right answer would make a skeptic of that claim change their mind.',
   ['Underline the claim or hypothesis. Restate it as "X causes/changes/exceeds Y".',
    'Note the direction and the groups being compared.',
    'Predict what the evidence would have to show.',
    'Reject any choice that is about a different variable, even if it sounds scientific.'],
-  ['Supports a related claim, not this one', 'Same variables, reversed direction', 'Interesting fact with no link to the cause', 'For weaken questions: a choice that strengthens'],
-  { bank: 'Command of Evidence', level: 'Medium' });
+  ['Supports a related claim, not this one', 'Same variables, reversed direction', 'Interesting fact with no link to the cause', 'For weaken questions: a choice that strengthens']);
 unit('information-ideas', 'evidence-data', 'Command of Evidence: Quantitative',
   'Most wrong choices read the figure correctly. They fail because they do not answer the claim, so read the claim before the data.',
   ['Read the title, units and column names first.',
    'Find the claim in the text and note which rows or bars it is about.',
    'Check a choice against the claim first, then against the numbers.',
    'If the claim compares, the evidence needs both sides of the comparison.'],
-  ['Accurate numbers, wrong claim', 'Compares the wrong pair', 'Mixes up percent and count', 'Gives one side of a comparison only'],
-  { bank: 'Command of Evidence', level: 'Medium' });
+  ['Accurate numbers, wrong claim', 'Compares the wrong pair', 'Mixes up percent and count', 'Gives one side of a comparison only']);
 unit('information-ideas', 'inferences', 'Inferences',
   'The blank is the last step of an argument. The right answer is the one you are forced to accept if the earlier sentences are true.',
   ['List the facts given, one short phrase each.',
    'Ask what they prove when put together. Use every fact.',
    'Pick the most modest choice that follows. Careful wording is a good sign.',
    'Check for new information. A valid conclusion brings none in.'],
-  ['Goes one step further than the facts', 'Uses only half of the facts', 'Plausible in real life, absent from the text', 'Reverses cause and effect'],
-  { level: 'Medium' });
+  ['Goes one step further than the facts', 'Uses only half of the facts', 'Plausible in real life, absent from the text', 'Reverses cause and effect']);
 
 unit('algebra', 'linear-one-var', 'Linear equations in one variable',
   r`Rewrite the equation as \(ax + b = cx + d\). The number of solutions depends only on whether the \(x\)-coefficients and the constants match.`,
@@ -85,10 +80,7 @@ unit('algebra', 'inequalities', 'Linear inequalities',
    'For systems, a point must satisfy both inequalities. Test the choices.',
    'For a whole-number answer, check the integers on both sides of the boundary.',
    'In Desmos, type the inequality and read the shaded region.'],
-  ['Not flipping the sign', 'Rounding 12.4 to 12 when at least 12.4 is needed', 'Treating a dashed boundary as included'],
-  { bank: 'Linear inequalities in one or two variables' });
-Object.assign(SAT.units['linear-functions'], { bank: 'Linear functions in one variable' });
-SAT.units.systems.bank = 'Systems of two linear equations in two variables';
+  ['Not flipping the sign', 'Rounding 12.4 to 12 when at least 12.4 is needed', 'Treating a dashed boundary as included']);
 
 unit('craft-structure', 'words-in-context', 'Words in Context',
   'The text always defines the missing word for you. Choose by meaning in this sentence, not by how advanced the word sounds.',
@@ -109,13 +101,11 @@ unit('expression', 'transitions', 'Transitions',
 unit('expression', 'synthesis', 'Rhetorical Synthesis',
   'The goal in the question is the whole question. Every choice is accurate, but only one does the job asked.',
   ['Read the goal first and underline each part of it.', 'Test each choice against the goal only.', 'Go back to the notes only to break a tie.'],
-  ['True and well written, but it misses the goal', 'Meets half of a two-part goal', 'Explains to an audience the goal says already knows'],
-  { bank: 'Rhetorical Synthesis' });
+  ['True and well written, but it misses the goal', 'Meets half of a two-part goal', 'Explains to an audience the goal says already knows']);
 unit('data-analysis', 'ratios', 'Ratios, rates and units',
   'Write units next to every number. If the units cancel to the one you want, the setup is right.',
   ['Set up a chain of fractions and cancel units.', r`Square the factor for area: \(1\text{ yd}^2 = 9\text{ ft}^2\).`, 'Check that the size of the answer makes sense.'],
-  ['Converting length when the quantity is area', 'Part to part read as part to whole', 'Dividing where you should multiply'],
-  { bank: 'Ratios, rates, proportional relationships, and units' });
+  ['Converting length when the quantity is area', 'Part to part read as part to whole', 'Dividing where you should multiply']);
 unit('data-analysis', 'percentages', 'Percentages',
   r`Turn each change into a multiplier: up 20% is \(\times 1.2\), down 20% is \(\times 0.8\).`,
   ['Multiply the multipliers for repeated changes.', 'To go backward, divide by the multiplier.', 'Ask "percent of what?" before calculating.'],
@@ -123,23 +113,19 @@ unit('data-analysis', 'percentages', 'Percentages',
 unit('data-analysis', 'one-var-data', 'One-variable data',
   'The mean follows outliers and the median mostly does not. Standard deviation is about spread, not size.',
   ['For a mean, work with the total: mean times count.', 'For a median in a frequency table, count to the middle position.', 'Compare spreads by looking at how far values sit from the center.'],
-  ['Averaging the averages of unequal groups', 'Thinking a shift changes the spread', 'Finding the middle of the frequencies'],
-  { bank: 'One-variable data: Distributions and measures of center and spread' });
+  ['Averaging the averages of unequal groups', 'Thinking a shift changes the spread', 'Finding the middle of the frequencies']);
 unit('data-analysis', 'two-var-data', 'Two-variable data',
   'A line of best fit gives predicted values. The points give actual values. Questions often ask for the difference.',
   ['Read the axis scales first.', 'Slope is the predicted change per 1 unit.', 'Linear means equal differences; exponential means equal ratios.'],
-  ['Reading a point when the line is asked for', 'Subtracting in the wrong order', 'Assuming the axes start at zero'],
-  { bank: 'Two-variable data: Models and scatterplots' });
+  ['Reading a point when the line is asked for', 'Subtracting in the wrong order', 'Assuming the axes start at zero']);
 unit('data-analysis', 'probability', 'Probability',
   '"Given that" or "of those who" changes the denominator. Find the denominator first.',
   ['Circle the group you are choosing from.', 'Use that row or column total as the denominator.', 'Then find how many in that group qualify.'],
-  ['Using the grand total for a conditional question', 'Swapping the condition and the event'],
-  { bank: 'Probability and conditional probability' });
+  ['Using the grand total for a conditional question', 'Swapping the condition and the event']);
 unit('data-analysis', 'statistics', 'Samples and statistical claims',
   'Random selection lets you generalize to that population. Random assignment lets you claim cause. You need both for both.',
   ['Ask who was sampled. Results apply to that group only.', 'Estimate plus or minus the margin gives the plausible range.', 'No random assignment means no cause.'],
-  ['Generalizing past the sampled group', 'Reading the margin of error as a guarantee', 'Claiming cause from a survey'],
-  { bank: 'Inference from sample statistics and margin of error; Evaluating statistical claims' });
+  ['Generalizing past the sampled group', 'Reading the margin of error as a guarantee', 'Claiming cause from a survey']);
 unit('advanced-math', 'equivalent-expressions', 'Equivalent expressions',
   'If two expressions are equal for every x, their matching coefficients are equal.',
   ['Factor out what is shared first.', 'Match coefficients to find unknown constants.', 'Test a simple value such as 2 to rule out choices.'],
@@ -147,8 +133,7 @@ unit('advanced-math', 'equivalent-expressions', 'Equivalent expressions',
 unit('advanced-math', 'nonlinear-equations', 'Nonlinear equations and systems',
   r`The discriminant \(b^2 - 4ac\) counts the solutions: positive two, zero one, negative none.`,
   ['For a line meeting a parabola once, set them equal and make the discriminant 0.', r`Sum of roots is \(-\frac{b}{a}\); product is \(\frac{c}{a}\).`, 'Check radical equations for false solutions.'],
-  ['Keeping a false solution', 'Forgetting to set the equation to zero first'],
-  { bank: 'Nonlinear equations in one variable and systems of equations in two variables' });
+  ['Keeping a false solution', 'Forgetting to set the equation to zero first']);
 unit('advanced-math', 'nonlinear-functions', 'Nonlinear functions',
   'Each form shows something different: factored shows zeros, vertex form shows the maximum or minimum, standard form shows the y-intercept.',
   ['Choose the form that displays what is asked.', r`In \(a \cdot b^{t/k}\), the quantity changes by the factor \(b\) every \(k\) units.`, 'Graph in Desmos and click the key points.'],
@@ -178,19 +163,19 @@ unit('geometry', 'circles', 'Circles',
   ['Complete the square to reach that form.', 'Arc and sector are the same fraction of the circle as the central angle.', r`Radians: arc length \(= r\theta\).`],
   [r`Reading \(r^2\) as \(r\)`, 'Sign errors in the center']);
 
-// kind: study (site set when the bank has one, otherwise official), official, errors, mock, mockreview
-const study = (unit) => ({ kind: 'study', unit }), official = (unit) => ({ kind: 'official', unit });
+// kind: study (first class on a topic), again (later classes on it), errors, mock, mockreview
+const study = (unit) => ({ kind: 'study', unit }), again = (unit) => ({ kind: 'again', unit });
 SAT.plan = [
   study('central-ideas'), study('linear-one-var'), study('evidence-text'), study('linear-functions'),
-  official('central-ideas'), study('linear-two-var'), study('evidence-data'), study('systems'),
-  official('evidence-text'), study('inequalities'), study('inferences'), official('linear-two-var'),
-  official('inferences'), official('systems'), { kind: 'errors' }, official('linear-functions'),
+  again('central-ideas'), study('linear-two-var'), study('evidence-data'), study('systems'),
+  again('evidence-text'), study('inequalities'), study('inferences'), again('linear-two-var'),
+  again('inferences'), again('systems'), { kind: 'errors' }, again('linear-functions'),
   study('words-in-context'), study('percentages'), study('text-structure'), study('one-var-data'),
   study('cross-text'), study('two-var-data'), study('transitions'), study('probability'),
   study('synthesis'), study('ratios'), study('statistics'), { kind: 'errors' },
   study('nonlinear-equations'), study('boundaries'), study('nonlinear-functions'), { kind: 'mock', name: 'Full practice test 1' },
-  { kind: 'mockreview', name: 'Review practice test 1' }, official('inferences'), study('circles'), { kind: 'mock', name: 'Full practice test 2' },
-  { kind: 'mockreview', name: 'Review practice test 2' }, official('evidence-data'), { kind: 'errors' },
+  { kind: 'mockreview', name: 'Review practice test 1' }, again('inferences'), study('circles'), { kind: 'mock', name: 'Full practice test 2' },
+  { kind: 'mockreview', name: 'Review practice test 2' }, again('evidence-data'), { kind: 'errors' },
 ];
 SAT.className = (c) => c.name || (c.kind === 'errors' ? 'Error log class' : SAT.units[c.unit].name);
 SAT.weekOfClass = (i) => Math.floor(i / 4) + 1;
