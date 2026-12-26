@@ -72,3 +72,12 @@ Written unit by unit, one week ahead of the roadmap, Information and Ideas first
 Static HTML/CSS/JS, questions as JSON files, works offline after first load,
 answers saved on every click. Hosting: GitHub Pages if the repo allows it.
 To check at build time: calculator embedding terms (Desmos may need a key).
+
+## Additions (26 Dec)
+- **Google Drive:** every course and unit folder has an "Open in Drive" link to a
+  folder the owner pastes in. No Google sign-in or API.
+- **Official questions:** not copied or scraped into the site or repo. Each unit
+  shows the College Board Student Question Bank filters (domain, skill,
+  difficulty), links there, and records the score and misses in the error log.
+  The owner can keep their own PDF exports in the unit's Drive folder.
+- **Calculator:** embed Desmos with the owner's own API key (desmos.com/my-api).
