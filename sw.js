@@ -1,5 +1,5 @@
 // Network first, so updates arrive; cached copy when the cafe Wi-Fi drops.
-const CACHE = 'ayyuha-2';
+const CACHE = 'ayyuha-3';
 const FILES = ['./', 'css/app.css', 'js/core.js', 'js/data/plan.js', 'js/data/q-information-ideas.js', 'js/data/q-algebra.js', 'js/view.js', 'js/session.js', 'js/app.js',
   'vendor/katex/katex.min.js', 'vendor/katex/katex.min.css', 'vendor/katex/auto-render.min.js',
   ...['Main-Regular', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'AMS-Regular'].map((f) => `vendor/katex/fonts/KaTeX_${f}.woff2`),

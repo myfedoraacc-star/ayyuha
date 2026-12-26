@@ -66,7 +66,7 @@ function questionBody(s, id, head, after = '') {
       return `<div class="choice ${out && !shown ? 'out' : ''} ${mark}"><label><input type="radio" name="choice" id="c${k}" value="${k}" data-choice="${id}" ${String(given) === String(k) ? 'checked' : ''} ${shown ? 'disabled' : ''}><span class="letter">${LETTERS[k]}</span><span class="text">${rich(c)}${mark ? `<b class="tag">${mark === 'right' ? 'Correct answer' : 'Your answer'}</b>` : ''}</span></label>${shown ? '' : `<button class="strike" data-act="cross" data-k="${k}" aria-pressed="${out}" aria-label="${out ? 'Restore' : 'Cross out'} choice ${LETTERS[k]}"><s aria-hidden="true">${LETTERS[k]}</s></button>`}</div>`;
     }).join('')}</fieldset>`;
   const wide = !!q.passage;
-  return `<div class="stage ${wide ? 'split' : 'single'}">${wide ? `<section class="pane passage" id="pane-a" tabindex="0" aria-label="Passage">${figure(q.figure)}${paras(q.passage)}</section>` : ''}
+  return `<div class="stage ${wide ? 'split' : 'single'}">${wide ? `<section class="pane passage" id="pane-a" tabindex="0" aria-label="Passage">${figure(q.figure)}<div id="ptext" data-q="${id}">${paras(q.passage)}</div>${(s.hl?.[id] || []).length ? '<button class="link" data-act="hl-clear">Clear highlights</button>' : ''}</section>` : ''}
     <section class="pane" id="pane-b" aria-label="Question">${head}${wide ? '' : figure(q.figure)}<div class="stem">${paras(q.q)}</div>${choices}${after}</section></div>`;
 }
 
@@ -178,6 +178,57 @@ function doneView() {
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
   return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'}</p>` : ''}
     ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions"><a class="btn primary big" href="#/">Back to Today</a></div>`, '');
+}
+
+// Highlighter: select passage text, press Highlight (or H). Click a highlight to remove it.
+const hlBtn = document.getElementById('hl-btn');
+function selectedRange() {
+  const box = document.getElementById('ptext'), sel = getSelection();
+  if (!box || !state.session || !sel.rangeCount || sel.isCollapsed) return null;
+  const r = sel.getRangeAt(0);
+  if (!r.intersectsNode(box)) return null;
+  const clip = document.createRange(); clip.selectNodeContents(box);
+  if (r.compareBoundaryPoints(Range.START_TO_START, clip) > 0) clip.setStart(r.startContainer, r.startOffset);
+  if (r.compareBoundaryPoints(Range.END_TO_END, clip) < 0) clip.setEnd(r.endContainer, r.endOffset);
+  const text = clip.toString(), before = document.createRange();
+  if (!text.trim()) return null;
+  before.selectNodeContents(box); before.setEnd(clip.startContainer, clip.startOffset);
+  const a = before.toString().length + (text.length - text.trimStart().length);
+  return { id: box.dataset.q, a, b: a + text.trim().length, rect: clip.getBoundingClientRect() };
+}
+function showHlButton() {
+  const r = selectedRange();
+  hlBtn.hidden = !r;
+  if (!r) return;
+  hlBtn.style.left = Math.max(8, Math.min(innerWidth - 130, r.rect.left + r.rect.width / 2 - 60)) + 'px';
+  hlBtn.style.top = Math.max(8, Math.min(innerHeight - 120, r.rect.bottom + 10)) + 'px';
+}
+function addHighlight() {
+  const r = selectedRange(), s = state.session;
+  if (!r) return;
+  s.hl = s.hl || {};
+  s.hl[r.id] = SAT.addRange(s.hl[r.id] || [], r.a, r.b);
+  getSelection().removeAllRanges(); hlBtn.hidden = true;
+  save(); render();
+}
+function paintHighlights() {
+  const box = document.getElementById('ptext'), list = box && state.session?.hl?.[box.dataset.q];
+  if (!list) return;
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  let at = 0;
+  for (const node of nodes) {
+    const start = at, text = node.data; at += text.length;
+    const parts = list.map(([a, b], k) => [Math.max(a, start) - start, Math.min(b, at) - start, k]).filter(([a, b]) => a < b);
+    if (!parts.length) continue;
+    const frag = document.createDocumentFragment(); let p = 0;
+    for (const [a, b, k] of parts) {
+      const m = document.createElement('mark');
+      m.textContent = text.slice(a, b); m.dataset.act = 'hl-del'; m.dataset.k = k; m.title = 'Click to remove';
+      frag.append(text.slice(p, a), m); p = b;
+    }
+    frag.append(text.slice(p)); node.replaceWith(frag);
+  }
 }
 
 function syncTimer() {

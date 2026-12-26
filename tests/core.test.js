@@ -47,6 +47,11 @@ test('old misses return in warm-ups; reported questions never appear', () => {
   const w = S.pickWarmup(s, 'inequalities', '2027-01-03');
   assert.ok(w.includes(a) && !w.includes(b) && w.length === 3); assert.equal(S.pickErrors(s, 12, [])[0], a);
 });
+test('highlights merge when they touch', () => {
+  assert.deepEqual(S.addRange([[0, 5], [10, 15]], 4, 11), [[0, 15]]);
+  assert.deepEqual(S.addRange([[10, 15]], 2, 6), [[2, 6], [10, 15]]);
+  assert.deepEqual(S.addRange([[0, 20]], 5, 8), [[0, 20]]);
+});
 test('backups from elsewhere are refused', () => {
   assert.ok(S.validBackup(S.newState()));
   assert.equal(S.clean({ ...S.newState(), session: { warm: [], ids: ['gone'] } }).session, null);

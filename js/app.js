@@ -159,6 +159,7 @@ function render() {
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
     : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
+  paintHighlights();
   typeset(app);
   panes.forEach(([id, y]) => { const el = document.getElementById(id); if (el) el.scrollTop = y; });
   if (keep && key === lastView) document.getElementById(keep)?.focus({ preventScroll: true });
@@ -181,6 +182,9 @@ const ACTIONS = {
   prev: () => { state.session.pos--; ui.nav = false; save(); render(); },
   next: () => { const s = state.session; ui.nav = false; if (s.pos < s.ids.length - 1) s.pos++; else ui.check = true; save(); render(); },
   'back-to-set': () => { ui.check = false; render(); },
+  hl: addHighlight,
+  'hl-del': (e, d) => { if (!getSelection().isCollapsed) return; const s = state.session, id = document.getElementById('ptext').dataset.q; s.hl[id].splice(+d.k, 1); save(); render(); },
+  'hl-clear': () => { delete state.session.hl[document.getElementById('ptext').dataset.q]; save(); render(); },
   mark: () => { const s = state.session, id = s.ids[s.pos]; s.marked[id] = !s.marked[id]; save(); render(); },
   cross: (e, d) => {
     const s = state.session, id = (s.phase === 'warmup' ? s.warm : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
@@ -238,10 +242,15 @@ document.addEventListener('submit', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input:not([type=radio]), select')) addHighlight();
   if (e.key === 'Escape' && ui.nav) { ui.nav = false; render(); document.getElementById('nav-btn')?.focus(); }
 });
 function routeChanged() { if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }
 addEventListener('hashchange', () => { if (!window.EMBED) routeChanged(); });
+document.addEventListener('selectionchange', showHlButton);
+// Keep the selection when the button is pressed.
+hlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+hlBtn.addEventListener('mousedown', (e) => e.preventDefault());
 addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
 if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clockText(); }, 10000);

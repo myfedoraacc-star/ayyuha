@@ -95,6 +95,16 @@ SAT.record = (state, qid, right, today) => {
   else if (m && ++m.streak >= 2) delete state.misses[qid];
 };
 
+// Highlights are [start, end] character ranges in a passage; touching ones merge.
+SAT.addRange = (list, a, b) => {
+  const out = [];
+  for (const [x, y] of [...list, [a, b]].sort((p, q) => p[0] - q[0])) {
+    const last = out[out.length - 1];
+    if (last && x <= last[1]) last[1] = Math.max(last[1], y); else out.push([x, y]);
+  }
+  return out;
+};
+
 SAT.usable = (state) => SAT.questions.filter((q) => !state.flagged.includes(q.id));
 SAT.hasSet = (unit) => SAT.questions.filter((q) => q.skill === unit).length >= 15;
 SAT.kind = (cls) => (cls.kind === 'study' ? (SAT.hasSet(cls.unit) ? 'set' : 'official') : cls.kind);
