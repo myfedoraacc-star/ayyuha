@@ -24,6 +24,8 @@ SAT.newState = () => ({
   outside: [],   // misses from official questions: {ref, reason, unit, date}
   flagged: [],
   session: null,
+  log: [],       // history: {t: time in ms, what, note}, newest last
+  at: 0,         // when this copy was last saved
 });
 
 SAT.dateKey = (d) =>
@@ -114,6 +116,11 @@ SAT.isRight = (q, given) => {
   return !Number.isNaN(n) && q.answer.some((a) => Math.abs(SAT.toNumber(a) - n) < 1e-9);
 };
 
+SAT.addLog = (state, what, note = '', t = Date.now()) => {
+  state.log.push({ t, what, note });
+  if (state.log.length > 500) state.log.splice(0, state.log.length - 500);
+};
+
 // A missed question leaves the log after two right answers in a row.
 SAT.record = (state, qid, right, today) => {
   const a = state.answers[qid] || { tries: 0 };
@@ -165,6 +172,8 @@ SAT.pickErrors = (state, count, skip) => {
 SAT.seconds = (ids) => Math.round(ids.reduce((t, id) => t + (SAT.isMath(SAT.byId[id]) ? 95 : 71), 0) / 60) * 60;
 SAT.isMath = (q) => SAT.courses[SAT.units[q.skill].course].section === 'Math';
 
+SAT.score = (d) => (d.scores ? `${d.scores[0] + d.scores[1]}: ${d.scores[0]} Reading and Writing, ${d.scores[1]} Math` : d.total ? `${d.right} of ${d.total} correct${d.short ? ', short class' : ''}` : 'Done');
+
 SAT.validBackup = (s) =>
   !!s && s.v === 1 && Array.isArray(s.done) && Array.isArray(s.outside) && Array.isArray(s.flagged) &&
   [s.answers, s.misses, s.settings].every((o) => o && typeof o === 'object') &&
@@ -172,6 +181,10 @@ SAT.validBackup = (s) =>
 SAT.isDriveUrl = (s) => { try { const u = new URL(s); return u.protocol === 'https:' && /(^|\.)google\.com$/.test(u.hostname); } catch { return false; } };
 // A saved class can outlive a question that was later removed from the bank.
 SAT.clean = (s) => {
+  if (!Array.isArray(s.log)) {   // saves from before there was a history: start it with the classes already done
+    s.log = [];
+    for (const d of s.done) if (SAT.plan[d.i]) SAT.addLog(s, `Class ${d.i + 1}: ${SAT.className(SAT.plan[d.i])}`, SAT.score(d), new Date(d.date + 'T12:00').getTime());
+  }
   if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;
 };

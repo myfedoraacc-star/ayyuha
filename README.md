@@ -20,10 +20,12 @@ right answer wins the stone and lights part of the campus.
 
 - `game/src/rules.rs`: odds, rewards and penalties, with tests. The odds shown are the real odds.
 - `game/src/quiz.rs`: 21 kinds of generated math question. `tools/check_generated.py` solves them again from their text.
-- `game/src/sound.rs`: every sound, made from tones and noise. `game/src/shaders.rs`: carved surfaces, shadows and the rest of the look.
+- `game/src/shaders.rs`: carved surfaces, shadows and the rest of the look.
 - `js/data/q-game-*.js`: 120 written questions used only by the game. `js/campus.js`: question card and inventory.
 - `game/models/`: Sculta scripts for the 3D models. `python3 game/models/build.py <sculta cli>` rebuilds them.
 - `game/build.sh`: runs the tests and rebuilds `campus/`.
 
 Not affiliated with College Board. SAT is a trademark of College Board.
+Rain: "Rain" by alex36917 (freesound.org/s/524605), edited by Porrumentzio for
+github.com/rafaelmardojai/blanket, CC BY; shortened and looped here.
 Fonts and KaTeX are under their own licenses in `vendor/`.

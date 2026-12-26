@@ -104,3 +104,10 @@ test('game questions are well formed and picked by level', () => {
   s.answers['ii-ci-04'] = { right: false, date: '2027-01-01', tries: 1 }; s.flagged = S.gameQuestions.filter((q) => q.level === 'medium').map((q) => q.id);
   assert.equal(S.pickGame(s, 1, [], [], '2027-01-20'), 'ii-ci-04');
 });
+test('history: capped, and rebuilt for old saves', () => {
+  const s = S.newState();
+  for (let i = 0; i < 520; i++) S.addLog(s, 'x' + i, '', i);
+  assert.equal(s.log.length, 500); assert.equal(s.log.at(-1).what, 'x519');
+  const old = S.newState(); delete old.log; old.done = [{ i: 0, date: '2026-12-28', right: 9, total: 12 }];
+  assert.ok(S.validBackup(old)); assert.equal(S.clean(old).log[0].note, '9 of 12 correct'); assert.equal(old.log.length, 1);
+});

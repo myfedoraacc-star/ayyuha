@@ -169,7 +169,9 @@ function finish() {
     }
     state.outside.push(...o.misses.map((m) => ({ ...m, unit: s.unit, date: today() })));
   } else { total = s.ids.length; right = total - missedIds(s).length; }
-  if (s.i !== null) state.done.push({ i: s.i, date: today(), short: s.short, right, total, scores });
+  const result = { i: s.i, date: today(), short: s.short, right, total, scores };
+  if (s.i !== null) state.done.push(result);
+  SAT.addLog(state, s.i !== null ? `Class ${s.i + 1}: ${sessionTitle(s)}` : sessionTitle(s), SAT.score(result));
   ui.last = { title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
   state.session = null; closeCalc(); save(); render(); scrollTo(0, 0);
 }

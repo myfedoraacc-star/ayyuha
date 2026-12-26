@@ -1,5 +1,5 @@
 //! The screen: buttons, stone tray, roll animation and frame loop.
-use crate::{gfx::*, quiz, rules::*, sound::Sound};
+use crate::{gfx::*, quiz, rules::*};
 use std::{cell::RefCell, f32::consts::TAU, rc::Rc};
 use wasm_bindgen::{prelude::*, JsCast};
 use web_sys::{Element, HtmlCanvasElement, HtmlElement, PointerEvent};
@@ -10,7 +10,7 @@ enum Phase { Idle, Charge, Show, Won, Crack }
 struct App {
     host: HtmlElement, page: js_sys::Object, gfx: Option<Gfx>, game: Game,
     phase: Phase, since: f64, now: f64, last: f64, got: usize, card: usize, fresh: bool, chain: u32, fused: bool, asked: bool, paused: bool,
-    open: Option<usize>, note: String, lit: f32, look: (f32, f32), drag: Option<(f32, f32)>, scale: f32, slow: f32, calm: bool, running: bool, sound: Option<Sound>, muted: bool,
+    open: Option<usize>, note: String, lit: f32, look: (f32, f32), drag: Option<(f32, f32)>, scale: f32, slow: f32, calm: bool, running: bool, muted: bool,
 }
 type Shared = Rc<RefCell<App>>;
 
@@ -34,17 +34,10 @@ impl App {
         let page = self.page.clone();
         move |stone| call(&page, "pick", &[(stone as u32).into(), (level(stone) as u32).into()]).as_string().filter(|q| !q.is_empty() && !q.contains([',', ';', '|'])).unwrap_or_else(|| "gen:line:1".into())
     }
-    fn play(&self, f: impl FnOnce(&Sound)) { if !self.muted { if let Some(s) = &self.sound { f(s); } } }
-    fn ambience(&self, on: bool) { if let Some(s) = &self.sound { s.ambience((on && !self.muted).then_some(self.game.found() as f32 / N as f32)); } }
-    /// Browsers allow sound only after a click, so it starts with the first one.
-    fn hear(&mut self) {
-        if self.muted { return; }
-        if self.sound.is_none() { self.sound = Sound::new().ok(); if self.running { self.ambience(true); } }
-        if let Some(s) = &self.sound { s.wake(); }
-    }
+    /// Rain plays only while the campus is on screen. The page owns the recording.
+    fn rain(&self) { call(&self.page, "rain", &[(self.running && !self.paused && !self.muted).into()]); }
     fn begin(&mut self, card: usize, fused: bool) {
         self.card = card; self.got = self.game.cards[card].stone; self.fused = fused; self.asked = false; self.fresh = false; self.phase = Phase::Charge; self.since = self.now; self.open = None; self.note.clear();
-        let long = self.build_up(); self.play(|s| { if fused { s.fuse(); } s.spin(long); });
         self.save(); self.ui();
     }
     fn roll(&mut self, chain: u32) {
@@ -61,13 +54,12 @@ impl App {
     fn busy(&self) -> bool { self.phase == Phase::Charge || self.chain > 0 }
 
     fn click(&mut self, act: &str, k: usize) {
-        self.hear();
-        if act == "stone" || act == "theme" || act == "close" || act == "bag" { self.play(Sound::tap); }
+        if act != "sound" { self.rain(); }
         match act {
             "roll" if !self.busy() => self.roll(0),
             "ten" if !self.busy() => self.roll(self.game.rolls.min(10) - 1),
             "bag" => { self.chain = 0; call(&self.page, "bag", &[]); }
-            "sound" => { self.muted = !self.muted; if let Some(s) = &self.sound { s.mute(self.muted); } self.hear(); self.ambience(true); call(&self.page, "mute", &[self.muted.into()]); self.ui(); }
+            "sound" => { self.muted = !self.muted; self.rain(); call(&self.page, "mute", &[self.muted.into()]); self.ui(); }
             "stone" => { self.open = if self.open == Some(k) { None } else { Some(k) }; self.ui(); }
             "close" => { self.open = None; self.ui(); }
             "fuse" if !self.busy() => { let ask = self.asker(); if let Some(card) = self.game.fuse(k, ask) { self.begin(card, true); } }
@@ -82,7 +74,7 @@ impl App {
         let ch = &STORY[chapter(found)];
         let next = STORY.iter().find(|c| c.at > found).map(|c| format!("{} at {} stones", c.year, c.at)).unwrap_or("Every light is on".into());
         self.q(".g-story").set_inner_html(&format!("<strong>{}</strong><p>{}</p><small>{found} of {N} stones. {next}.</small>", ch.year, ch.text));
-        self.q(".g-rolls").set_inner_html(&format!("<b>{}</b> {}{}<button class=\"g-mute\" data-g=\"sound\" id=\"g-mute\">Sound {}</button>", g.rolls, if g.rolls == 1 { "roll" } else { "rolls" }, if g.combo > 0 { format!("<small>{} right in a row{}</small>", g.combo, if g.luck() > 1.0 { format!("<br><mark>Luck x{}</mark>", g.luck()) } else { String::new() }) } else { String::new() }, if self.muted { "off" } else { "on" }));
+        self.q(".g-rolls").set_inner_html(&format!("<b>{}</b> {}{}<button class=\"g-mute\" data-g=\"sound\" id=\"g-mute\">Rain {}</button>", g.rolls, if g.rolls == 1 { "roll" } else { "rolls" }, if g.combo > 0 { format!("<small>{} right in a row{}</small>", g.combo, if g.luck() > 1.0 { format!("<br><mark>Luck x{}</mark>", g.luck()) } else { String::new() }) } else { String::new() }, if self.muted { "off" } else { "on" }));
         let busy = self.busy(); let waiting = g.cards.iter().filter(|c| c.state != State::Solved).count();
         let bag = format!("<button class=\"btn\" data-g=\"bag\" id=\"g-bag\">Inventory{}</button>", if waiting > 0 { format!(" ({waiting})") } else { String::new() });
         self.q(".g-act").set_inner_html(&if g.rolls == 0 && !busy {
@@ -135,7 +127,7 @@ impl App {
         self.last = ms; self.now += dt as f64;
         let age = self.now - self.since;
         match self.phase {
-            Phase::Charge if age > self.build_up() => { self.phase = Phase::Show; self.since = self.now; let stone = self.got; self.play(|s| s.reveal(stone)); self.ui(); }
+            Phase::Charge if age > self.build_up() => { self.phase = Phase::Show; self.since = self.now; self.ui(); }
             Phase::Show if self.chain > 0 && age > self.show_for() => { let c = self.chain - 1; if self.game.rolls == 0 { self.chain = 0; } else { self.roll(c); if c == 0 { self.fresh = true; } } }
             // One roll opens its question; a run of rolls ends in the inventory.
             Phase::Show if !self.asked && age > 1.5 => if self.fresh && !self.fused { self.fresh = false; self.asked = true; self.phase = Phase::Idle; self.ui(); call(&self.page, "bag", &[]); } else { self.deal(); }
@@ -207,7 +199,7 @@ impl Campus {
         let note = match &gfx { Err(e) => { web_error(e); "This browser can't show the 3D campus. You can still roll.".into() } Ok(_) => String::new() };
         let app: Shared = Rc::new(RefCell::new(App {
             host: host.clone(), page, gfx: gfx.ok(), game: Game::load(save).unwrap_or_default(), phase: Phase::Idle, since: 0.0, now: 0.0, last: 0.0, got: 0, card: 0, fresh: false, chain: 0, fused: false, asked: false, paused: false,
-            open: None, note, lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, calm, running: false, sound: None, muted: false,
+            open: None, note, lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, calm, running: false, muted: false,
         }));
         app.borrow().ui();
         let a = app.clone();
@@ -230,26 +222,26 @@ impl Campus {
 
         // The frame loop stops by itself in a hidden tab; the rain has to be told.
         let a = app.clone(); let doc = window().document().unwrap();
-        listen(&doc.clone(), "visibilitychange", move |_: web_sys::Event| { let a = a.borrow(); a.ambience(!doc.hidden() && a.running && !a.paused); });
+        listen(&doc.clone(), "visibilitychange", move |_: web_sys::Event| { let a = a.borrow(); if doc.hidden() { call(&a.page, "rain", &[false.into()]); } else { a.rain(); } });
         let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::default();
         let (a, k) = (app.clone(), tick.clone());
         *tick.borrow_mut() = Some(Closure::new(move |ms: f64| {
             let mut app = a.borrow_mut();
             // The study site takes the game off the page when you leave; stop drawing then.
-            if !app.host.is_connected() || app.paused || app.gfx.as_ref().is_some_and(Gfx::lost) { app.running = false; app.ambience(false); return; }
+            if !app.host.is_connected() || app.paused || app.gfx.as_ref().is_some_and(Gfx::lost) { app.running = false; app.rain(); return; }
             app.frame(ms);
             let _ = window().request_animation_frame(k.borrow().as_ref().unwrap().as_ref().unchecked_ref());
         }));
         Ok(Campus { app, tick })
     }
     /// Stop drawing while a question covers the campus.
-    pub fn pause(&self) { let mut a = self.app.borrow_mut(); a.paused = true; a.ambience(false); }
+    pub fn pause(&self) { let mut a = self.app.borrow_mut(); a.paused = true; a.rain(); }
     pub fn set_muted(&self, on: bool) { let mut a = self.app.borrow_mut(); a.muted = on; a.ui(); }
     pub fn resume(&self) {
         let mut a = self.app.borrow_mut();
-        a.paused = false; a.ambience(true);
+        a.paused = false;
         if a.running { return; }
-        a.running = true; a.last = 0.0;
+        a.running = true; a.rain(); a.last = 0.0;
         let _ = window().request_animation_frame(self.tick.borrow().as_ref().unwrap().as_ref().unchecked_ref());
     }
     /// `classes`: "0:0,1:1" (class:short). `missed`: "1:2" (finished week:missed classes).
@@ -273,14 +265,12 @@ impl Campus {
         let Some(stone) = a.game.cards.get(k).map(|c| c.stone) else { return false };
         a.fresh = right && a.game.counts[stone] == 0;
         if !a.game.answer(k, right, day) { return false; }
-        a.card = k; a.got = a.game.cards[k].stone; a.hear(); a.play(|s| if right { s.right() } else { s.wrong() }); a.save(); a.ui(); true
+        a.card = k; a.got = a.game.cards[k].stone; a.save(); a.ui(); true
     }
     pub fn can_risk(&self, k: usize) -> bool { self.app.borrow().game.cards.get(k).is_some_and(|c| c.state == State::Solved && !c.risked && c.stone + 1 < N) }
     pub fn risk(&self, k: usize) -> bool { let mut a = self.app.borrow_mut(); let ask = a.asker(); if !a.game.risk(k, ask) { return false; } a.fresh = false; a.save(); a.ui(); true }
     /// Back to the campus after a question: 1 won, 2 cracked, 0 neither.
     pub fn reveal(&self, how: u32) { let mut a = self.app.borrow_mut(); a.phase = match how { 1 => Phase::Won, 2 => Phase::Crack, _ => Phase::Idle }; a.since = a.now; a.chain = 0; if how != 1 { a.fresh = false; }
-        let (new, found) = (a.fresh, a.game.found()); let year = chapter(found);
-        a.play(|s| match how { 1 => { s.won(new); if new && STORY[year].at == found { s.toll(year); } } 2 => s.crack(), _ => {} });
         a.ui(); }
     /// "name|odds now|css colour|level" for each stone.
     pub fn stones(&self) -> Vec<JsValue> { let l = self.app.borrow().game.luck(); STONES.iter().enumerate().map(|(i, s)| format!("{}|{}|{}|{}", s.name, one_in(i, l), css(s.color), level(i)).into()).collect() }

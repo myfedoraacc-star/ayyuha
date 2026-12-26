@@ -100,6 +100,7 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - Visual rules from the owner: procedural models, emissive light, particles, reflections,
   translucency, depth of field.
 - Rust for the game only; the study site stays as it is.
-- Sound: rain and a quiet chord on the campus, plus roll, reveal, win, crack, fuse and clock bell. Silent until
-  the first click, on question cards and off the page. The mute choice is remembered.
+- Sound: one real rain recording, no generated sounds. Silent on question cards and off the page; the choice is remembered.
+- History: every class, practice set, found, won and cracked stone, with times. In Claude, saves also go to the
+  viewer's private store, so they follow the account.
 - Depth: carved models in Sculta, moon shadows, corner shading, and brick, block, slate and wood surfaces.

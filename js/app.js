@@ -3,7 +3,51 @@ const KEY = 'ayyuha-sat';
 let saveFailed = false;
 const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return SAT.validBackup(s) ? SAT.clean(s) : SAT.newState(); } catch { return SAT.newState(); } };
 let state = load();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; } };
+const startedEmpty = !state.at && !state.done.length && !Object.keys(state.answers).length && !state.game;
+const save = () => {
+  state.at = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = !cloud.doc; }
+  cloud.push();
+};
+const adopt = (s) => { state = SAT.clean(s); paintDesk(); game?.load(state.game?.save || ''); render(); };
+// In the Claude preview the viewer's own private store keeps a second copy, shared by their devices.
+const cloud = {
+  doc: null, timer: null, busy: false,
+  known: state.at,   // the newest save this device has seen; anything later in the store came from another device
+  async start() {
+    const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
+    const id = db && user && await user.id();
+    if (!id) return;
+    const doc = db.doc(`data/users/${id}/save`);
+    await this.pull(doc);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.pull(doc).catch((e) => console.warn(e)); });
+  },
+  async pull(doc) {
+    const snap = await doc.get();
+    let theirs = null;
+    try { theirs = snap.exists ? JSON.parse(snap.data().text) : null; } catch { /* unreadable: keep ours */ }
+    if (!theirs && snap.metadata?.fromCache) return;   // no real answer, so never overwrite what may be there
+    this.doc = doc;
+    if (SAT.validBackup(theirs) && (theirs.at || 0) > this.known) {
+      clearTimeout(this.timer); this.timer = null;
+      this.known = theirs.at;
+      try { if (!startedEmpty) localStorage.setItem(KEY + '-before', JSON.stringify(state)); } catch { /* no room for a spare copy */ }
+      adopt(theirs);
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* the cloud copy is safe */ }
+    } else if (!theirs ? !startedEmpty || state.at : state.at > (theirs.at || 0)) save();
+    if (saveFailed) { saveFailed = false; render(); }
+  },
+  push() {
+    if (!this.doc || this.timer) return;
+    this.timer = setTimeout(async () => {
+      this.timer = null;
+      if (this.busy) return this.push();
+      this.busy = true; this.known = state.at;
+      try { await this.doc.set({ text: JSON.stringify(state) }); } catch (e) { console.warn(e); }
+      this.busy = false;
+    }, 1500);
+  },
+};
 const today = () => SAT.dateKey(new Date());
 // window.EMBED is set in the Claude preview, where the frame owns the address and blocks downloads and Desmos.
 let embedRoute = '';
@@ -22,7 +66,7 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/campus', 'Campus'], ['#/settings', 'Settings']];
+const NAV = [['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/history', 'History'], ['#/campus', 'Campus'], ['#/settings', 'Settings']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // Each page is a window. Its heading becomes the title bar, except on Today, where the class name is the headline.
 const shell = (body, at, side = '') => {
@@ -140,13 +184,25 @@ function errorsView() {
     ${state.outside.length ? `<h2>From official practice</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
 }
 
+function historyView() {
+  const days = [];
+  for (const e of [...state.log].reverse()) {
+    const d = SAT.dateKey(new Date(e.t));
+    if (days.at(-1)?.d !== d) days.push({ d, list: [] });
+    days.at(-1).list.push(e);
+  }
+  const time = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return shell(`<h1>History</h1><p class="lead">Every class, practice set and stone, newest first. ${cloud.doc ? 'Saved to your Claude account and this browser.' : 'Saved in this browser.'}</p>${days.length ? days.map(({ d, list }) => `<section><h2>${d === today() ? 'Today' : day(d, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><ul class="history">${list.map((e) => `<li><time>${time(e.t)}</time><strong>${esc(e.what)}</strong><span>${esc(e.note)}</span></li>`).join('')}</ul></section>`).join('') : '<p>Nothing yet. Finish a class or roll for a stone and it shows up here.</p>'}`, '#/history');
+}
+
 function settingsView() {
   const st = state.settings;
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
     <fieldset class="days"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
     <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
-    ${window.EMBED ? '<p class="muted">This is a preview. The built-in calculator and backups work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
-    <section><h2>Backup</h2><p>Your progress lives only in this browser. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
+    ${window.EMBED ? '<p class="muted">The built-in calculator and backup files work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
+    <section><h2>Backup</h2><p>Your progress saves in this browser by itself. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
+    <section><h2>Credits</h2><p>Rain recording by <a href="https://freesound.org/people/alex36917/sounds/524605/" target="_blank" rel="noopener">alex36917</a>, edited by Porrumentzio for <a href="https://github.com/rafaelmardojai/blanket" target="_blank" rel="noopener">Blanket</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a>. Shortened and looped here.</p></section>
     ${state.flagged.length ? `<section><h2>Reported questions</h2><p>These are left out of your classes. Send the IDs to Claude to get them fixed.</p><ul class="log">${state.flagged.map((id) => `<li><code>${esc(id)}</code><button class="link" data-act="flag" data-id="${esc(id)}">Put back</button></li>`).join('')}</ul></section>` : ''}`, '#/settings');
 }
 
@@ -157,7 +213,7 @@ function render() {
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
   paintHighlights();
   typeset(app);
@@ -224,7 +280,7 @@ document.addEventListener('change', async (e) => {
     let b = null;
     try { b = JSON.parse(await e.target.files[0].text()); } catch { /* handled below */ }
     if (!SAT.validBackup(b)) document.getElementById('set-msg').textContent = 'That file is not a backup from this site. Nothing was changed.';
-    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { state = SAT.clean(b); save(); paintDesk(); game?.load(state.game?.save || ''); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
+    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { adopt(b); save(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
     e.target.value = '';
   }
 });
@@ -256,8 +312,10 @@ document.addEventListener('selectionchange', showHlButton);
 // Keep the selection when the button is pressed.
 hlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
 hlBtn.addEventListener('mousedown', (e) => e.preventDefault());
-addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); paintDesk(); game?.load(state.game?.save || ''); render(); } });
+addEventListener('storage', (e) => { if (e.key === KEY) adopt(load()); });
 if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clockText(); }, 10000);
 paintDesk();
 render();
+if (window.EMBED) cloud.start().catch((e) => console.warn(e));
+else navigator.storage?.persist?.();   // ask the browser not to clear the save when space runs low

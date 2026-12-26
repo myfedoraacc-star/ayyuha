@@ -85,6 +85,7 @@ mark { color: inherit; background: linear-gradient(transparent 8%, var(--hl) 8% 
 .log li, .miss-list li { display: flex; justify-content: space-between; align-items: start; gap: 1.5rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .log p { margin: .25rem 0 0; } .miss-list li { align-items: center; padding: .25rem 0; } .miss-list:empty { display: none; }
 .drive { margin-top: 1rem; }
+.history { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } .history li { display: grid; grid-template-columns: 4rem minmax(0, 1.2fr) minmax(0, 1fr); gap: .25rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--line); } .history time { color: var(--soft); font-variant-numeric: tabular-nums; } .history strong { font-weight: 600; }
 .filters { display: grid; grid-template-columns: 9rem 1fr; gap: .4rem 1rem; margin: 0 0 1.25rem; } .filters dt { color: var(--soft); } .filters dd { margin: 0; font-weight: 600; }
 
 .week { border-bottom: 1px solid var(--line); } .week summary { display: grid; grid-template-columns: 1rem 6rem 1fr auto; gap: .75rem; padding: .95rem 0; cursor: pointer; list-style: none; }
@@ -164,7 +165,8 @@ figure { margin: 0 0 1.5rem; } .q-head + figure { margin-top: 1.25rem; } .katex 
 
 @media (max-width: 800px) {
   .page { padding: 1.4rem 1.1rem 2.5rem; } h1 { font-size: 1.625rem; } .window { margin: 0; border-width: 0; border-radius: 0; min-height: calc(100dvh - 92px); } .cols { grid-template-columns: minmax(0, 1fr); } .side { display: none; }
-  .top { flex-wrap: wrap; gap: 0; padding: 0; } .brand { margin: 0; } .panel-clock { margin-left: auto; padding: 0 1rem; } .top nav { order: 3; flex: 1 0 100%; border-top: 1px solid #454d54; } .top nav a { flex: 1; justify-content: center; padding-inline: .2rem; font-size: .8125rem; }
+  .history li { grid-template-columns: 3.4rem 1fr; } .history span { grid-column: 2; }
+  .top { flex-wrap: wrap; gap: 0; padding: 0; } .brand { margin: 0; } .panel-clock { margin-left: auto; padding: 0 1rem; } .top nav { order: 3; flex: 1 0 100%; border-top: 1px solid #454d54; } .top nav a { flex: 1; justify-content: center; padding-inline: .1rem; font-size: .8rem; }
   .outline li { grid-template-columns: 1fr; gap: .1rem; } .files { grid-template-columns: 1fr 1fr; }
   .log li { flex-direction: column; gap: .4rem; } .log .info { text-align: left; max-width: none; } .filters { grid-template-columns: 6.5rem 1fr; }
   .week summary { grid-template-columns: 1rem auto 1fr; } .week summary span:last-child { grid-column: 2 / -1; } .classes, .week .attend { padding-left: 0; } .attend { grid-template-columns: 1fr 1fr; }

@@ -23,20 +23,35 @@ function cardQuestion(id) {
   return SAT.byId[id] ? id : cardQuestion('gen:line:1');
 }
 
+// A real recording of rain. Browsers allow sound only after a click, so nothing loads before one.
+let rainCtx = null, rainGain = null;
+function setRain(on) {
+  if (!rainCtx) {
+    if (!on || navigator.userActivation?.hasBeenActive === false) return;
+    rainCtx = new AudioContext(); rainGain = rainCtx.createGain(); rainGain.gain.value = 0; rainGain.connect(rainCtx.destination);
+    (window.CAMPUS_RAIN ? window.CAMPUS_RAIN() : fetch('audio/rain.mp3').then((r) => { if (!r.ok) throw new Error(`rain ${r.status}`); return r.arrayBuffer(); })).then((b) => rainCtx.decodeAudioData(b)).then((buffer) => {
+      const src = rainCtx.createBufferSource(); src.buffer = buffer; src.loop = true; src.connect(rainGain); src.start();
+    }).catch((e) => { console.warn(e); rainCtx = null; });   // try again on the next click
+  }
+  if (on && rainCtx.state === 'suspended') rainCtx.resume();
+  rainGain.gain.setTargetAtTime(on ? 0.5 : 0, rainCtx.currentTime, 0.4);
+}
+
 async function loadGame() {
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'campus/campus.js'; s.onload = ok; s.onerror = () => no(new Error('campus.js')); document.head.append(s); });
   await wasm_bindgen({ module_or_path: window.CAMPUS_WASM ? await window.CAMPUS_WASM() : 'campus/campus_bg.wasm' });
   const used = () => (state.game?.save || '').split('|').slice(9).join('|').split(';').map((c) => c.split(',').slice(4).join(',')).filter(Boolean);
   game = new wasm_bindgen.Campus(gameHost, state.game?.save || '', {
     save: (text, desk) => { state.game = { save: text, desk }; save(); paintDesk(); },
-    pick: (stone, level) => SAT.pickGame(state, level, used(), makers[Math.min(level, 2)], today()),
+    pick: (stone, level) => { const s = names[stone]; SAT.addLog(state, `Found a sealed ${s.name}`, `1 in ${s.odds}, ${LEVELS[level].toLowerCase()} question`); return SAT.pickGame(state, level, used(), makers[Math.min(level, 2)], today()); },
+    rain: setRain,
     // The game is mid-step when it calls these, so answer after it has finished.
     deal: (k) => setTimeout(openCard, 0, k),
     bag: () => setTimeout(openBag, 0),
     mute: (off) => { state.settings.mute = off; save(); },
   });
   game.set_muted(!!state.settings.mute);
-  const makers = [0, 1, 2].map((l) => game.makers(l));
+  const makers = [0, 1, 2].map((l) => game.makers(l)), names = stones();
 }
 async function mountGame() {
   const slot = document.getElementById('game-slot');
@@ -119,7 +134,10 @@ const DEAL = {
     const s = deal, id = s.ids[0];
     if (!answered(s, id) || s.checked[id]) return;
     const right = SAT.isRight(SAT.byId[id], s.ans[id]);
-    if (!game.answer(s.k, right, dayNumber())) return openBag();
+    if (!game.can_open(s.k, dayNumber())) return openBag();
+    const name = stones()[s.stone].name;
+    SAT.addLog(state, right ? `Won ${name}` : `Cracked ${s.risked ? stones()[s.stone - 1].name : name}`, SAT.units[SAT.byId[id].skill].name);
+    game.answer(s.k, right, dayNumber());
     s.right = right; s.checked[id] = true; s.fell = s.risked && !right; s.stone = cards()[s.k].stone;
     document.getElementById('live').textContent = right ? 'Right' : 'Not right';
     drawDeal(); dealBox.querySelector('.verdict')?.scrollIntoView({ block: 'center' });
