@@ -36,6 +36,15 @@ a loss cracks the stone won last. The plain list is at `#/errors/list`.
 - `game/src/museum.rs`: how each trap moves, and the walk. `game/src/museum_page.rs`: its canvas.
 - `HALL` in `game/src/shaders.rs`: the museum's materials, water, lamps and steam.
 
+## Detective Agency
+
+One room, two halves. Jobs (3 questions each) earn coins, coins buy eight upgrades, upgrades open the next case. A case is five
+pieces of evidence with one question each; every answer pins a note, and the right notes point at one of four suspects.
+
+- `js/data/cases.js`: the cases. **Spoilers.** To add one, copy the shape; a test checks that it has exactly one solution.
+- `js/core.js` (`SAT.UPGRADES` to `SAT.accuse`): the rules, with tests. `js/agency.js`: the page and the case screen.
+- `game/src/office.rs`: the room, the board and the camera. `game/src/office_page.rs`: its canvas. `ROOM` in the shaders: its light.
+
 ## Calculator
 
 `js/calc.js` is a small graphing calculator that needs no key and works offline. With a Desmos key in Settings, Desmos takes its place.

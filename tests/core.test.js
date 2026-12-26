@@ -1,6 +1,7 @@
 const test = require('node:test'), assert = require('node:assert');
 global.SAT = require('../js/core.js');
 require('../js/data/plan.js'); require('../js/data/q-information-ideas.js'); require('../js/data/q-algebra.js');
+require('../js/data/cases.js');
 for (const f of ['verbal', 'math', 'verbal-2', 'math-2']) require(`../js/data/q-game-${f}.js`);
 const S = global.SAT, D = [1, 2, 4, 6];
 
@@ -72,7 +73,7 @@ const checkQuestion = (q) => {
   q.wrong.forEach((w, k) => assert.equal(!!w, k !== q.answer, q.id));
 };
 test('question bank is well formed', () => {
-  assert.equal(S.questions.length, 635); assert.equal(Object.keys(S.byId).length, 635);
+  assert.equal(S.questions.length, 635); assert.equal(Object.keys(S.byId).filter((id) => !id.startsWith("case:")).length, 635);
   for (const q of S.questions) {
     assert.ok(S.units[q.skill] && S.LEVELS.includes(q.level) && q.q && q.why, q.id);
     if (q.type === 'grid') assert.ok(q.answer.length && q.answer.every((a) => !Number.isNaN(S.toNumber(a))) && q.trap, q.id);
@@ -165,4 +166,51 @@ test('museum: old saves, reloads and merges keep it', () => {
   const back = S.clean(JSON.parse(S.portable(s))); assert.equal(back.museum.fight.right, 1);
   assert.equal(S.merge(S.newState(), back).museum.seen[4], true);
   back.museum.fight.ids.push('gone'); assert.equal(S.clean(back).museum.fight, null);
+});
+
+test('agency: every case has one solution, and its questions are well formed', () => {
+  assert.deepEqual(S.cases.map((c) => c.needs), [0, 2, 4]);
+  for (const c of S.cases) {
+    assert.equal(c.people.length, 4); assert.equal(c.evidence.length, 5); assert.ok(c.brief && c.end);
+    const right = c.evidence.map((e) => e.notes[e.answer][0]);
+    assert.equal(right[c.key], c.who, c.id);   // the proof is about the culprit
+    assert.deepEqual([...new Set(right.filter((w) => w >= 0))].sort(), [0, 1, 2, 3]);   // and each of the others has one note that clears them
+    assert.equal(right.filter((w) => w === c.who).length, 1);
+    for (const e of c.evidence) {
+      assert.equal(S.units[e.skill].course, 'information-ideas'); assert.equal(e.choices.length, 4); assert.equal(e.notes.length, 4); assert.equal(new Set(e.choices).size, 4);
+      assert.deepEqual(e.wrong.map((x) => x === null), [0, 1, 2, 3].map((k) => k === e.answer), e.id);
+      const n = e.passage.split(/\s+/).length; assert.ok(n >= 35 && n <= 130, `${e.id} ${n} words`);
+      assert.ok(e.notes.every(([w, t]) => w >= -1 && w < 4 && t.length < 48), e.id);
+      assert.ok(!S.questions.includes(e), 'never in the bank');
+      const l = e.choices.map((x) => x.length); assert.ok(l[e.answer] < 1.5 * Math.max(...l.filter((_, k) => k !== e.answer)), `${e.id}: the answer stands out by length`);
+    }
+  }
+});
+const pin = (w, k, ok) => { const e = S.byId[w.ids[k]]; w.pos = k; w.ans[e.id] = ok ? e.answer : (e.answer + 1) % 4; return S.pinNote(w); };
+test('agency: notes stay silent until three are right, then they are stamped', () => {
+  const s = S.newState(), c = S.cases[0], w = S.openCase(s, c);
+  assert.equal(pin(w, 0, true), 'pinned'); assert.equal(pin(w, 1, false), 'pinned'); assert.equal(pin(w, 2, true), 'pinned'); assert.deepEqual(w.stamped, []);
+  assert.equal(pin(w, 1, true), 'stamped'); assert.equal(w.stamped.length, 3); assert.equal(w.changes, 1);
+  assert.equal(pin(w, 1, false), '', 'a stamped note stays'); assert.ok(!S.allPinned(w));
+});
+test('agency: a wrong accusation marks what was misread, and the case can go on at once', () => {
+  const s = S.newState(), c = S.cases[0], w = S.openCase(s, c), proof = w.ids[c.key];
+  for (let k = 0; k < 5; k++) pin(w, k, k !== c.key);
+  assert.equal(S.accuse(s, c, c.who, proof), 'misread', 'the right name with a misread proof is not enough');
+  assert.deepEqual(w.marked, [proof]); assert.equal(s.agency.coins, 0);
+  pin(w, c.key, true); assert.equal(w.changes, 0); assert.deepEqual(w.marked, []);
+  assert.equal(S.accuse(s, c, (c.who + 1) % 4, proof), 'thinking');
+  assert.equal(S.accuse(s, c, c.who, proof), 'solved'); assert.equal(s.agency.coins, 60); assert.equal(S.nextCase(s).c.id, S.cases[1].id); assert.equal(S.nextCase(s).locked, 2);
+  assert.equal(S.caseFee(c, { changes: 99, wrong: 9 }), 20);
+});
+test('agency: jobs pay, upgrades are bought in order and raise the pay', () => {
+  const s = S.newState(); assert.equal(S.pay(s, 2, 3), 20); assert.equal(S.pay(s, 3, 3), 40); assert.equal(S.buy(s), null);
+  s.agency.coins = 95; assert.equal(S.buy(s), 'Desk lamp'); assert.equal(S.buy(s), 'Armchair and carpet'); assert.equal(S.buy(s), null); assert.equal(s.agency.coins, 5); assert.equal(S.pay(s, 3, 3), 46);
+  for (const [k, course] of [['numbers', 'algebra'], ['letters', 'information-ideas']]) { const ids = S.pickJob(s, k); assert.equal(new Set(ids).size, 3); assert.ok(ids.every((id) => S.units[S.byId[id].skill].course === course)); }
+});
+test('agency: old saves, backups and merges keep it', () => {
+  const s = S.newState(), old = JSON.parse(S.portable(s)); delete old.agency; assert.deepEqual(S.clean(old).agency, { coins: 0, owned: 0, cases: {} });
+  const w = S.openCase(s, S.cases[0]); w.solved = true; s.agency.owned = 3;
+  const m = S.merge(S.clean(old), S.clean(JSON.parse(S.portable(s)))); assert.equal(m.agency.owned, 3); assert.ok(m.agency.cases.clock.solved);
+  s.agency.cases.gone = { ids: ['case:gone:1'] }; assert.ok(!S.clean(s).agency.cases.gone);
 });

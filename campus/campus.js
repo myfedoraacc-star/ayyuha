@@ -277,6 +277,96 @@ let wasm_bindgen = (function(exports) {
     }
     if (Symbol.dispose) Museum.prototype[Symbol.dispose] = Museum.prototype.free;
     exports.Museum = Museum;
+
+    class Office {
+        __destroy_into_raw() {
+            const ptr = this.__wbg_ptr;
+            this.__wbg_ptr = 0;
+            OfficeFinalization.unregister(this);
+            return ptr;
+        }
+        free() {
+            const ptr = this.__destroy_into_raw();
+            wasm.__wbg_office_free(ptr, 0);
+        }
+        /**
+         * The accusation: right rings the photo, wrong shakes the board.
+         * @param {number} who
+         * @param {boolean} right
+         */
+        accuse(who, right) {
+            wasm.office_accuse(this.__wbg_ptr, who, right);
+        }
+        /**
+         * @param {boolean} on
+         */
+        board(on) {
+            wasm.office_board(this.__wbg_ptr, on);
+        }
+        /**
+         * @param {HTMLElement} host
+         */
+        constructor(host) {
+            const ret = wasm.office_new(host);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            this.__wbg_ptr = ret[0];
+            OfficeFinalization.register(this, this.__wbg_ptr, this);
+            return this;
+        }
+        /**
+         * Pin note `i` for person `who` (-1 for nobody), or take it down with `on` false. `fresh` makes it fly in.
+         * @param {number} i
+         * @param {boolean} on
+         * @param {number} who
+         * @param {boolean} sure
+         * @param {boolean} fresh
+         */
+        note(i, on, who, sure, fresh) {
+            wasm.office_note(this.__wbg_ptr, i, on, who, sure, fresh);
+        }
+        /**
+         * The four people on the board, as twelve colour values from 0 to 1. Empty for no case.
+         * @param {Float32Array | number[]} c
+         */
+        people(c) {
+            const ptr0 = passArrayF32ToWasm0(c, wasm.__wbindgen_malloc);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.office_people(this.__wbg_ptr, ptr0, len0);
+        }
+        /**
+         * The stop under a point of the picture (-1 to 1), or -1.
+         * @param {number} x
+         * @param {number} y
+         * @returns {number}
+         */
+        pick(x, y) {
+            const ret = wasm.office_pick(this.__wbg_ptr, x, y);
+            return ret;
+        }
+        /**
+         * @param {number} p
+         */
+        scroll(p) {
+            wasm.office_scroll(this.__wbg_ptr, p);
+        }
+        /**
+         * How many upgrades are owned, cases closed, and whether a job is waiting. With `fresh`, the newest upgrade drops in.
+         * @param {number} owned
+         * @param {number} closed
+         * @param {boolean} calls
+         * @param {boolean} fresh
+         */
+        set(owned, closed, calls, fresh) {
+            wasm.office_set(this.__wbg_ptr, owned, closed, calls, fresh);
+        }
+        start() {
+            wasm.office_start(this.__wbg_ptr);
+        }
+    }
+    if (Symbol.dispose) Office.prototype[Symbol.dispose] = Office.prototype.free;
+    exports.Office = Office;
     function __wbg_get_imports() {
         const import0 = {
             __proto__: null,
@@ -754,6 +844,9 @@ let wasm_bindgen = (function(exports) {
     const MuseumFinalization = (typeof FinalizationRegistry === 'undefined')
         ? { register: () => {}, unregister: () => {} }
         : new FinalizationRegistry(ptr => wasm.__wbg_museum_free(ptr, 1));
+    const OfficeFinalization = (typeof FinalizationRegistry === 'undefined')
+        ? { register: () => {}, unregister: () => {} }
+        : new FinalizationRegistry(ptr => wasm.__wbg_office_free(ptr, 1));
 
     function addToExternrefTable0(obj) {
         const idx = wasm.__externref_table_alloc();
@@ -942,6 +1035,13 @@ let wasm_bindgen = (function(exports) {
         };
         CLOSURE_DTORS.register(real, state, state);
         return real;
+    }
+
+    function passArrayF32ToWasm0(arg, malloc) {
+        const ptr = malloc(arg.length * 4, 4) >>> 0;
+        getFloat32ArrayMemory0().set(arg, ptr / 4);
+        WASM_VECTOR_LEN = arg.length;
+        return ptr;
     }
 
     function passStringToWasm0(arg, malloc, realloc) {

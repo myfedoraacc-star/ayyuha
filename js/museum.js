@@ -37,7 +37,7 @@ function walkTo() {
   stopAt = Math.round(p);
   document.querySelectorAll('.m-label').forEach((l, i) => l.classList.toggle('on', i === stopAt));
   document.getElementById('m-prev').disabled = stopAt === 0; document.getElementById('m-next').disabled = stopAt === at.length - 1;
-  hall?.scroll(calmly() ? stopAt : p);
+  (document.getElementById('museum') ? hall : office)?.scroll(calmly() ? stopAt : p);
 }
 // Quick presses add up, so three taps go three traps along.
 function goStop(k) {
@@ -50,24 +50,26 @@ const walkBy = (n) => goStop((aim ?? stopAt) + n);
 addEventListener('scroll', walkTo, { passive: true });
 addEventListener('resize', walkTo);
 document.addEventListener('keydown', (e) => {
-  if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || deal || !document.getElementById('museum') || e.target.closest('input, select, #calc, dialog')) return;
+  if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || deal || !document.querySelector('.museum') || e.target.closest('input, select, #calc, dialog')) return;
   e.preventDefault(); walkBy(e.key === 'ArrowLeft' ? -1 : 1);
 });
-// One click walks to a trap, two open it. Counted by hand because phones do not all send a double click.
-let tapped = { k: -1, t: 0 };
-museumHost.addEventListener('click', (e) => {
-  if (!hall || deal || opening) return;
-  const now = Date.now();
-  if (tapped.k >= 0 && now - tapped.t < 450) { const { k } = tapped; tapped = { k: -1, t: 0 }; return openTrap(k); }
-  const r = museumHost.getBoundingClientRect(), k = hall.pick(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-  tapped = { k, t: now };
-  if (k >= 0 && k + 1 !== stopAt) goStop(k + 1);
-});
-function openTrap(k) {
-  if (document.getElementById(`pull-${k}`)) return pull(k);
-  goStop(k + 1);   // nothing to fight here: its label says why
-  const l = document.getElementById(`trap-${k}`); l.classList.remove('nudge'); void l.offsetWidth; l.classList.add('nudge');
+// One click walks to a stop, two open it. Counted by hand because phones do not all send a double click.
+function walkOn(host, view, openAt, first = 0) {
+  let tapped = { k: -1, t: 0 };
+  host.addEventListener('click', (e) => {
+    if (!view() || deal || opening) return;
+    const now = Date.now();
+    if (tapped.k >= 0 && now - tapped.t < 450) { const { k } = tapped; tapped = { k: -1, t: 0 }; return openAt(k); }
+    const r = host.getBoundingClientRect(), k = view().pick(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    tapped = { k, t: now };
+    if (k >= 0 && k + first !== stopAt) goStop(k + first);
+  });
 }
+function nudge(id) { const l = document.getElementById(id); l.classList.remove('nudge'); void l.offsetWidth; l.classList.add('nudge'); }
+walkOn(museumHost, () => hall, (k) => {
+  if (document.getElementById(`pull-${k}`)) return pull(k);
+  goStop(k + 1); nudge(`trap-${k}`);   // nothing to fight here: its label says why
+}, 1);
 
 function setHall() { SAT.REASONS.forEach((_, k) => { const s = SAT.trap(state, k, today()).status; hall?.set(k, s !== 'empty' && s !== 'gold', s === 'gold'); }); }
 async function mountMuseum() {

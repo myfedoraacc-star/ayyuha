@@ -26,6 +26,7 @@ SAT.newState = () => ({
   session: null,
   log: [],       // history: {t: time in ms, what, note}, newest last
   museum: { seen: {}, rest: {}, fight: null, won: 0, lost: 0 },   // seen, rest: by exhibit number, see below
+  agency: { coins: 0, owned: 0, cases: {} },   // cases: by case id, see SAT.openCase
   at: 0,         // when this copy was last saved
 });
 
@@ -188,6 +189,54 @@ SAT.endFight = (state, today) => {
   return how;
 };
 
+// The Detective Agency. Jobs earn coins, coins buy upgrades in order, upgrades open the next case.
+SAT.UPGRADES = [['Desk lamp', 30], ['Armchair and carpet', 60], ['Bookshelf', 90], ['Window', 130], ['Coffee corner', 180], ['Globe', 240], ['Office cat', 310], ['Neon sign', 400]];
+SAT.pay = (state, right, of) => right * (10 + state.agency.owned) + (right === of ? 10 : 0);
+SAT.buy = (state) => {
+  const a = state.agency, next = SAT.UPGRADES[a.owned];
+  if (!next || a.coins < next[1]) return null;
+  a.coins -= next[1]; a.owned++;
+  return next[0];
+};
+// Three questions for a job, least practised first. kind: numbers or letters.
+SAT.pickJob = (state, kind, rnd = Math.random) => SAT.usable(state)
+  .filter((q) => SAT.units[q.skill].course === (kind === 'numbers' ? 'algebra' : 'information-ideas') && q.level !== 'expert')
+  .map((q) => [(state.answers[q.id]?.tries || 0) + rnd(), q.id]).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]);
+// The case to work on: the first one not solved. locked: upgrades still missing.
+SAT.nextCase = (state) => {
+  const c = SAT.cases.find((x) => !state.agency.cases[x.id]?.solved);
+  return c ? { c, locked: Math.max(0, c.needs - state.agency.owned), work: state.agency.cases[c.id] } : null;
+};
+// ids, pos, ans and the rest have the shape of a class, so the question screen can show the evidence.
+SAT.openCase = (state, c) => (state.agency.cases[c.id] ||= { phase: 'case', id: c.id, ids: c.evidence.map((e) => e.id), pos: 0, ans: {}, checked: {}, crossed: {}, hl: {}, pins: {}, stamped: [], marked: [], changes: 0, wrong: 0, solved: false });
+SAT.caseFee = (c, w) => Math.max(20, c.fee - 5 * w.changes - 20 * w.wrong);
+// Pin the answer to the evidence on screen. Three right notes are stamped together; before that nothing says which are right.
+SAT.pinNote = (w) => {
+  const id = w.ids[w.pos], now = w.ans[id];
+  if (now === undefined || w.stamped.includes(id) || w.solved) return '';
+  const was = w.pins[id];
+  if (was === now) return 'same';
+  if (was !== undefined && !w.marked.includes(id)) w.changes++;   // correcting what an accusation marked is free
+  w.pins[id] = now; w.marked = w.marked.filter((x) => x !== id);
+  const good = w.ids.filter((x) => w.pins[x] === SAT.byId[x].answer);
+  if (w.stamped.length || good.length < 3) return 'pinned';
+  w.stamped = good; good.forEach((x) => { w.checked[x] = true; });
+  return 'stamped';
+};
+SAT.allPinned = (w) => w.ids.every((id) => w.pins[id] !== undefined);
+// key: the evidence that proves it. A wrong accusation marks the misread evidence without correcting it.
+SAT.accuse = (state, c, who, key) => {
+  const w = state.agency.cases[c.id], off = w.ids.filter((id) => w.pins[id] !== SAT.byId[id].answer), proof = c.evidence[c.key].id;
+  if (who === c.who && key === proof && !off.includes(proof)) {
+    const fee = SAT.caseFee(c, w);
+    w.solved = true; w.missed = off; w.fee = fee; w.ids.forEach((id) => { w.ans[id] = w.pins[id]; w.checked[id] = true; });
+    state.agency.coins += fee;
+    return 'solved';
+  }
+  w.wrong++; w.marked = off;
+  return off.length ? 'misread' : 'thinking';   // thinking: every note is right, only the conclusion is not
+};
+
 // Highlights are [start, end] character ranges in a passage; touching ones merge.
 SAT.addRange = (list, a, b) => {
   const out = [];
@@ -249,6 +298,9 @@ SAT.merge = (base, other) => {
   m.outside = union('outside', JSON.stringify); m.flagged = union('flagged', JSON.stringify);
   m.settings = { ...base.settings, drive: { ...other.settings.drive, ...base.settings.drive } };
   m.game = base.game || other.game;
+  const A = base.agency, B = other.agency;
+  m.agency = { coins: A.coins, owned: Math.max(A.owned, B.owned), cases: { ...B.cases, ...A.cases } };
+  for (const [id, w] of Object.entries(B.cases)) if (w.solved) m.agency.cases[id] = w;
   m.museum = { ...base.museum, seen: { ...other.museum.seen, ...base.museum.seen } };
   const s = other.session;
   if (!m.session && s && !(s.i !== null && m.done.some((d) => d.i === s.i))) m.session = s;
@@ -270,6 +322,8 @@ SAT.clean = (s) => {
   if (!s.museum) for (const { reason } of Object.values(s.misses)) if (reason) m.seen[SAT.REASONS.indexOf(reason)] = true;
   if (m.fight && !m.fight.ids.every((id) => SAT.byId[id] && (s.misses[id] || m.fight.checked[id]))) m.fight = null;
   s.museum = m;
+  s.agency = { ...SAT.newState().agency, ...s.agency };
+  for (const id of Object.keys(s.agency.cases)) if (!s.agency.cases[id].ids?.every((x) => SAT.byId[x])) delete s.agency.cases[id];
   if (s.session?.type === 'official') s.session = null;   // classes on another site are gone
   if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;

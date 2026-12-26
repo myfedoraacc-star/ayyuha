@@ -1,0 +1,93 @@
+# Detective agency. office_* never moves. oNN_* are joined into moving part NN. Surfaces as in museum.sculta.
+# Game space is (x, z, -y): the back wall is at y = 3, the left wall at x = -4.5, the desk in the middle.
+def m_(m,n,c) = m | mat(n, color=c)
+def wood(m) = m | mat("wood_k8", color=(0.34,0.17,0.09))
+def dwood(m) = m | mat("dwood_k8", color=(0.20,0.10,0.06))
+def brass(m) = m | mat("brass_k7", color=(0.95,0.66,0.22))
+def iron(m) = m | mat("iron_k10", color=(0.10,0.11,0.13))
+def paper(m) = m | mat("paper_k12", color=(0.86,0.82,0.70))
+# --- the bare room
+office_back = box(9.6,0.4,4.6,at=(0.3,3.2,2.3)) | mat("wall_k1", color=(0.10,0.24,0.27))
+office_left = box(0.4,7.0,4.6,at=(-4.7,-0.1,2.3)) | cut(box(1.2,1.7,1.9,at=(-4.7,-0.7,2.6))) | mat("wall_k1", color=(0.12,0.27,0.30))
+office_panel = dwood(union([box(9.4,0.1,1.1,at=(0.3,2.96,0.55)), box(0.1,6.8,1.1,at=(-4.46,-0.1,0.55)), box(9.4,0.18,0.1,at=(0.3,2.93,1.13)), box(0.18,6.8,0.1,at=(-4.43,-0.1,1.13)), box(9.4,0.14,0.16,at=(0.3,2.94,0.08)), box(0.14,6.8,0.16,at=(-4.44,-0.1,0.08))]))
+office_studs = dwood(union([box(0.07,0.13,1.0,at=(-3.6+0.9*i,2.95,0.6)) for i in range(9)] + [box(0.13,0.07,1.0,at=(-4.45,-2.8+0.9*i,0.6)) for i in range(7)]))
+office_trim = wood(union([box(9.6,0.5,0.14,at=(0.3,3.18,4.66)), box(0.5,7.0,0.14,at=(-4.68,-0.1,4.66))]))
+office_sill = m_(union([box(0.5,1.95,0.1,at=(-4.62,-0.7,1.62)), box(0.44,1.9,0.1,at=(-4.66,-0.7,3.58)), box(0.44,0.1,1.95,at=(-4.66,-1.58,2.6)), box(0.44,0.1,1.95,at=(-4.66,0.18,2.6)), box(0.08,1.7,0.05,at=(-4.72,-0.7,2.6)), box(0.08,0.05,1.9,at=(-4.72,-0.7,2.6))]),"cream_k11",(0.62,0.58,0.48))
+office_night = box(0.05,2.6,2.8,at=(-5.2,-0.7,2.7)) | mat("night_g0", color=(0.012,0.030,0.075))
+office_moon = cyl(0.30,0.03,segs=28,axis=x) | move(-5.14,-0.35,2.98) | mat("moon_g0", color=(0.62,0.70,0.80))
+inst(box(0.02,0.03,0.03) | mat("star_g0", color=(0.5,0.6,0.8)), at=[(-5.15,-1.3+0.37*(i*5%7)*0.8,1.85+0.23*i) for i in range(7)], name="office_stars")
+office_board = m_(box(4.7,0.08,2.5,at=(-0.4,2.92,2.5)),"cork_k9",(0.42,0.25,0.12))
+office_frame = wood(union([box(5.0,0.16,0.15,at=(-0.4,2.89,z)) for z in [1.24,3.78]] + [box(0.15,0.16,2.7,at=(x,2.89,2.51)) for x in [-2.83,2.03]]))
+# desk
+office_desk = wood(union([box(2.9,1.35,0.12,at=(0,-0.8,1.06)) | bevel(vertical,0.05), box(0.74,1.15,1.0,at=(-0.95,-0.8,0.5)), box(0.74,1.15,1.0,at=(0.95,-0.8,0.5)), box(1.3,0.06,0.5,at=(0,-0.3,0.72))]))
+inst(dwood(box(0.6,0.05,0.25) | bevel(vertical,0.01)), at=[(x,-1.39,z) for x in [-0.95,0.95] for z in [0.22,0.52,0.82]], name="office_drawers")
+inst(brass(sphere(0.035,segs=10,rings=7)), at=[(x,-1.44,z) for x in [-0.95,0.95] for z in [0.22,0.52,0.82]], name="office_knobs")
+office_lens = brass(union([torus(0.19,0.028,segs=26,rings=8), cyl(0.028,0.36,segs=10,axis=x) | move(0.38,0,0)]) | rot(0,0,-40) | move(0.95,-0.95,1.15))
+office_mug = m_(union([cyl(0.085,0.18,segs=18,at=(1.2,-0.45,1.21)), torus(0.06,0.018,segs=14,rings=6) | rot(90,0,0) | move(1.31,-0.45,1.21)]),"enamel_k11",(0.90,0.62,0.06))
+# telephone table
+office_table = wood(union([box(1.25,0.8,0.09,at=(3.15,2.35,0.98)) | bevel(vertical,0.04)] + [box(0.09,0.09,0.95,at=(x,y,0.48)) for x in [2.62,3.68] for y in [2.03,2.67]] + [box(1.1,0.66,0.05,at=(3.15,2.35,0.3))]))
+office_phone = iron(union([box(0.44,0.36,0.1,at=(2.95,2.3,1.08)) | bevel(vertical,0.06), cone(0.2,0.12,0.18) | move(2.95,2.33,1.22), box(0.05,0.12,0.12,at=(2.83,2.36,1.34)), box(0.05,0.12,0.12,at=(3.07,2.36,1.34))]))
+office_dial = brass(cyl(0.1,0.03,segs=20) | rot(38,0,0) | move(2.95,2.17,1.2))
+office_tray = dwood(union([box(0.42,0.5,0.03,at=(3.5,2.35,1.04)), box(0.42,0.03,0.09,at=(3.5,2.11,1.08)), box(0.42,0.03,0.09,at=(3.5,2.59,1.08)), box(0.03,0.5,0.09,at=(3.3,2.35,1.08)), box(0.03,0.5,0.09,at=(3.7,2.35,1.08))]))
+office_slips = paper(union([box(0.32,0.4,0.03,at=(3.5,2.35,1.07)), box(0.32,0.4,0.02,at=(3.49,2.33,1.1)) | rot(0,0,1)]))
+# crates of an office just moved into
+def crate(X,Y,Z,s) = union([box(0.8*s,0.8*s,0.7*s,at=(X,Y,Z+0.35*s))])
+office_crate = wood(union([crate(3.9,0.55,0,1), crate(4.0,0.5,0.7,0.7)]))
+office_slats = dwood(union([box(0.84,0.84,0.07,at=(3.9,0.55,z)) for z in [0.08,0.62]] + [box(0.6,0.6,0.05,at=(4.0,0.5,z)) for z in [0.76,1.14]] + [box(0.09,0.86,0.7,at=(3.9+d,0.55,0.35)) for d in [-0.38,0.38]]))
+# bare bulb on a wire
+office_wire = iron(union([cyl(0.012,1.9,segs=6,at=(0.7,-0.6,4.35)), cyl(0.05,0.12,segs=10,at=(0.7,-0.6,3.44))]))
+office_bulb = icosphere(0.09,subdiv=2) | move(0.7,-0.6,3.33) | mat("bulb_g0", color=(1.0,0.62,0.26))
+office_chair = m_(union([box(0.7,0.65,0.1,at=(0,0.45,0.6)), box(0.7,0.1,0.85,at=(0,0.76,1.05)), box(0.06,0.06,0.6,at=(-0.3,0.2,0.3)), box(0.06,0.06,0.6,at=(0.3,0.2,0.3)), box(0.06,0.06,0.6,at=(-0.3,0.74,0.3)), box(0.06,0.06,0.6,at=(0.3,0.74,0.3))]),"dwood_k8",(0.20,0.10,0.06))
+# --- 00 boards over the window, there until the window is bought
+o00_a = wood(union([box(0.07,2.0,0.3) | rot(a,0,0) | move(-4.4,-0.7,z) for z,a in [(1.95,4),(2.4,-6),(2.85,3),(3.3,-3)]]))
+o00_b = iron(union([sphere(0.03,segs=8,rings=5,at=(-4.35,y,z)) for z in [1.95,2.4,2.85,3.3] for y in [-1.55,0.15]]))
+# --- 01 the green lamp
+o01_a = brass(union([cyl(0.15,0.05,segs=20,at=(-0.95,-0.55,1.15)), cyl(0.02,0.52,segs=8,at=(-0.95,-0.55,1.42)), cyl(0.02,0.2,segs=8,axis=y) | move(-0.95,-0.62,1.68)]))
+o01_b = m_(cyl(0.13,0.62,segs=20,axis=x) | cut(box(2,1,1,at=(0,0,-0.5))) | cut(cyl(0.11,0.58,segs=20,axis=x)) | move(-0.95,-0.7,1.62),"green_k11",(0.03,0.32,0.16))
+o01_c = cyl(0.045,0.5,segs=10,axis=x) | move(-0.95,-0.7,1.65) | mat("tube_g0", color=(1.0,0.80,0.42))
+# --- 02 carpet and armchair
+o02_a = m_(box(4.6,3.0,0.03,at=(0.1,-0.9,0.015)),"rug_k9",(0.26,0.04,0.05))
+o02_b = m_(union([box(4.3,0.08,0.034,at=(0.1,-0.9+d,0.018)) for d in [-1.3,1.3]] + [box(0.08,2.68,0.034,at=(0.1+d,-0.9,0.018)) for d in [-2.11,2.11]]),"gold_k9",(0.62,0.40,0.10))
+_arm = union([box(1.05,0.95,0.32,at=(0,0,0.32)) | bevel(vertical,0.06), box(1.05,0.26,1.05,at=(0,0.42,0.75)) | bevel(vertical,0.08), box(0.24,0.9,0.62,at=(-0.5,-0.02,0.5)) | bevel(vertical,0.08), box(0.24,0.9,0.62,at=(0.5,-0.02,0.5)) | bevel(vertical,0.08), box(0.72,0.75,0.14,at=(0,-0.06,0.54)) | bevel(vertical,0.06)])
+o02_c = m_(_arm | rot(0,0,-42) | move(2.75,0.35,0.02),"leather_k9",(0.30,0.07,0.04))
+# --- 03 bookshelf on the left wall
+o03_a = wood(union([box(0.42,2.0,0.07,at=(-4.2,1.75,z)) for z in [0.06,0.72,1.38,2.04,2.7]] + [box(0.42,0.07,2.7,at=(-4.2,y,1.37)) for y in [0.76,2.74]]))
+_bk = box(0.27,0.1,0.42)
+inst(m_(_bk,"b1_k9",(0.38,0.06,0.05)), at=[(-4.18,0.9+0.41*i,0.31+0.66*j) for i in range(4) for j in range(4)], name="o03_b")
+inst(m_(_bk,"b2_k9",(0.62,0.42,0.08)), at=[(-4.18,1.02+0.41*i,0.31+0.66*j) for i in range(4) for j in range(4)], name="o03_c")
+inst(m_(box(0.27,0.12,0.5),"b3_k9",(0.05,0.22,0.27)), at=[(-4.18,1.15+0.41*i,0.35+0.66*j) for i in range(4) for j in range(4)], name="o03_d")
+# --- 04 curtains
+_fold = union([cyl(0.075,2.35,segs=10,at=(0,0.13*i,0)) for i in range(4)])
+o04_a = m_(union([_fold | move(-4.3,0.3,2.5), _fold | move(-4.3,-2.1,2.5)]),"velvet_k9",(0.32,0.05,0.07))
+o04_b = brass(union([cyl(0.028,2.9,segs=8,axis=y) | move(-4.3,-0.7,3.78), sphere(0.06,segs=10,rings=7,at=(-4.3,0.78,3.78)), sphere(0.06,segs=10,rings=7,at=(-4.3,-2.18,3.78))]))
+# --- 05 coffee corner under the window
+o05_a = wood(union([box(0.7,1.5,0.09,at=(-4.0,-0.7,0.98)), box(0.6,1.4,0.9,at=(-4.0,-0.7,0.48))]))
+o05_b = brass(union([cyl(0.2,0.42,segs=22,at=(-4.0,-0.35,1.24)), sphere(0.2,segs=20,rings=10,at=(-4.0,-0.35,1.45)), cyl(0.04,0.1,segs=10,at=(-4.0,-0.35,1.68)), cyl(0.022,0.16,segs=8,axis=x) | move(-3.74,-0.35,1.14)]))
+o05_c = m_(union([cyl(0.075,0.13,segs=14,at=(-3.95,-0.8-0.22*i,1.09)) for i in range(3)]),"cream_k11",(0.72,0.68,0.58))
+o05_d = m_(union([box(0.03,0.5,0.52,at=(-3.68,-0.98+0.56*i,0.5)) for i in range(2)]),"teal_k11",(0.03,0.22,0.24))
+# --- 06 globe stand, 07 its ball, origin at the middle
+o06_a = wood(union([cyl(0.3,0.06,segs=20,at=(0,0,0.03)), cyl(0.05,0.62,segs=10,at=(0,0,0.34)), sphere(0.08,segs=12,rings=8,at=(0,0,0.5))]))
+o06_b = brass(torus(0.44,0.022,segs=32,rings=6) | rot(90,0,0) | cut(box(1,1,2,at=(0.62,0,0))) | rot(0,-20,0) | move(0,0,1.08))
+o07_a = m_(sphere(0.37,segs=26,rings=16),"sea_k11",(0.03,0.17,0.26))
+o07_b = m_(union([sphere(0.15,segs=12,rings=8) | scale(1,0.7,1.2) | move(0.26*cos(a),0.26*sin(a),h) for a,h in [(0.2,0.05),(1.5,0.1),(2.7,-0.08),(3.7,0.12),(5.1,-0.04)]]) | intersect(sphere(0.385,segs=26,rings=16)),"land_k11",(0.36,0.33,0.10))
+# --- 08 the office cat, asleep. Origin under the middle. 09 its tail, origin at the root
+def fur(m) = m | mat("fur_k6", color=(0.62,0.27,0.07))
+o08_a = fur(union([sphere(0.27,segs=20,rings=12) | scale(1.25,0.85,0.72) | move(0,0,0.18), sphere(0.15,segs=18,rings=12) | scale(1.05,1,0.9) | move(-0.3,-0.12,0.18), cone(0.055,0.0,0.1,segs=4) | move(-0.36,-0.08,0.33), cone(0.055,0.0,0.1,segs=4) | move(-0.24,-0.08,0.33)]))
+o08_b = m_(union([sphere(0.07,segs=12,rings=8) | scale(1,0.8,0.7) | move(-0.36,-0.21,0.15), sphere(0.08,segs=12,rings=8) | scale(1.4,0.9,0.6) | move(-0.14,-0.19,0.06)]),"white_k11",(0.80,0.74,0.62))
+o09_a = fur(tube([(0,0,0.0),(0.16,-0.06,0.02),(0.24,-0.2,0.03),(0.16,-0.32,0.03),(0.0,-0.35,0.02)],r=0.05))
+# --- 10 sign over the board
+o10_a = text3d("DETECTIVE AGENCY", height=0.42, depth=0.08) | rot(90,0,0) | align(x,center,-0.4) | align(z,min,4.0) | align(y,center,2.86) | mat("sign_g0", color=(1.0,0.56,0.10))
+# --- 11 photo of a suspect, 12 note, 13 string (one metre up from 0), 14 case folder, 15 handset, 16 ring round the culprit
+o11_a = paper(box(0.62,0.025,0.74))
+_who = union([cyl(0.115,0.02,segs=24,axis=y) | move(0,0,0.12), cyl(0.21,0.02,segs=28,axis=y) | cut(box(1,1,1,at=(0,0,-0.5))) | scale(1,1,1.1) | move(0,0,-0.26)])
+o11_b = _who | move(0,-0.02,0) | mat("who_g250", color=(1,1,1))
+o11_c = brass(sphere(0.035,segs=10,rings=7,at=(0,-0.03,0.32)))
+o12_a = m_(box(0.56,0.025,0.42),"note_k12",(0.90,0.72,0.22))
+o12_b = m_(union([box(0.40,0.01,0.022,at=(0,-0.015,0.08-0.08*i)) for i in range(3)]),"ink_k12",(0.10,0.09,0.09))
+o12_c = m_(sphere(0.035,segs=10,rings=7,at=(0,-0.03,0.16)),"pin_g250",(1,1,1))
+o13_a = m_(cyl(0.013,1.0,segs=6,at=(0,0,0.5)),"string_k11",(0.62,0.02,0.02))
+o14_a = m_(union([box(0.62,0.46,0.03,at=(0,0,0.015)), box(0.2,0.06,0.03,at=(-0.16,0.25,0.015))]),"folder_k12",(0.62,0.42,0.16))
+o14_b = m_(box(0.54,0.4,0.02,at=(0.02,-0.01,0.04)),"paper_k12",(0.40,0.37,0.31))
+o14_c = box(0.18,0.07,0.012,at=(0.12,0.08,0.055)) | mat("tag_g250", color=(1,1,1))
+o15_a = iron(union([cyl(0.028,0.42,segs=10,axis=x), cyl(0.075,0.08,segs=14,at=(-0.2,0,-0.04)), cyl(0.075,0.08,segs=14,at=(0.2,0,-0.04))]))
+o16_a = torus(0.40,0.028,segs=36,rings=8) | rot(90,0,0) | mat("ring_g0", color=(1.0,0.10,0.04))

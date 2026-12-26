@@ -4,25 +4,59 @@ use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{prelude::*, JsCast};
 use web_sys::{HtmlCanvasElement, HtmlElement};
 
-struct Hall {
+pub struct Hall {
     host: HtmlElement, gfx: Gfx, traps: [Trap; TRAPS], full: [bool; TRAPS], gold: [bool; TRAPS],
-    want: f32, pos: f32, fight: Option<usize>, near: f32, act: Act, since: f64, stone: usize, now: f64, last: f64, scale: f32, slow: f32, calm: bool, running: bool,
+    want: f32, pos: f32, fight: Option<usize>, near: f32, act: Act, since: f64, stone: usize, pace: Pace, calm: bool, running: bool,
 }
 type Shared = Rc<RefCell<Hall>>;
 #[wasm_bindgen]
-pub struct Museum { hall: Shared, tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> }
+pub struct Museum { hall: Shared, tick: Tick }
 
-impl Hall {
-    fn frame(&mut self, ms: f64) {
+/// Time, and how sharp the picture can be on this computer.
+pub struct Pace { pub now: f64, last: f64, pub scale: f32, slow: f32 }
+impl Default for Pace { fn default() -> Pace { Pace { now: 0.0, last: 0.0, scale: 1.0, slow: 17.0 } } }
+impl Pace {
+    fn step(&mut self, ms: f64) -> f32 {
         let dt = ((ms - self.last) / 1000.0).clamp(0.0, 0.1) as f32;
         if self.last > 0.0 && ms - self.last < 2000.0 {
             self.slow = self.slow * 0.95 + (ms - self.last) as f32 * 0.05;
             if self.slow > 26.0 && self.scale > 0.5 { self.scale = (self.scale * 0.85).max(0.5); self.slow = 17.0; }
         }
-        self.last = ms; self.now += dt as f64;
+        self.last = ms; self.now += dt as f64; dt
+    }
+}
+/// A room on the page with its own frame loop, which stops when the page takes the room away.
+pub trait Show { fn alive(&self) -> bool; fn running(&mut self) -> &mut bool; fn pace(&mut self) -> &mut Pace; fn frame(&mut self, dt: f32); }
+pub type Tick = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
+fn next(tick: &Tick) { let _ = window().request_animation_frame(tick.borrow().as_ref().unwrap().as_ref().unchecked_ref()); }
+pub fn run<T: Show + 'static>(show: &Rc<RefCell<T>>, tick: &Tick) {
+    if std::mem::replace(show.borrow_mut().running(), true) { return; }
+    show.borrow_mut().pace().last = 0.0;
+    if tick.borrow().is_none() {
+        let (a, k) = (show.clone(), tick.clone());
+        *tick.borrow_mut() = Some(Closure::new(move |ms: f64| {
+            let mut s = a.borrow_mut();
+            if !s.alive() { *s.running() = false; return; }
+            let dt = s.pace().step(ms); s.frame(dt);
+            next(&k);
+        }));
+    }
+    next(tick);
+}
+pub fn canvas_in(host: &HtmlElement) -> Result<HtmlCanvasElement, JsValue> {
+    host.set_inner_html("<canvas aria-hidden=\"true\"></canvas>");
+    Ok(host.query_selector("canvas")?.unwrap().dyn_into()?)
+}
+pub fn calm() -> bool { window().match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches()) }
+
+impl Show for Hall {
+    fn alive(&self) -> bool { self.host.is_connected() && !self.gfx.lost() }
+    fn running(&mut self) -> &mut bool { &mut self.running }
+    fn pace(&mut self) -> &mut Pace { &mut self.pace }
+    fn frame(&mut self, dt: f32) {
         let ease_to = |from: f32, to: f32, rate: f32| if self.calm { to } else { from + (to - from) * (1.0 - (-dt * rate).exp()) };
         self.pos = ease_to(self.pos, self.want, 6.0); self.near = ease_to(self.near, self.fight.is_some() as u8 as f32, 4.0);
-        let a = (self.now - self.since) as f32;
+        let a = (self.pace.now - self.since) as f32;
         if a > length(self.act) { self.act = Act::None; }
         for k in 0..TRAPS {
             let on = self.fight == Some(k); let t = &mut self.traps[k]; let go = |from: f32, to: f32, rate: f32| from + (to - from).clamp(-dt * rate, dt * rate);
@@ -31,7 +65,7 @@ impl Hall {
         }
         let (w, h) = (self.host.client_width() as f32, self.host.client_height() as f32);
         if w < 2.0 || h < 2.0 { return; }
-        let t = if self.calm { 0.0 } else { self.now as f32 };
+        let t = if self.calm { 0.0 } else { self.pace.now as f32 };
         let mut d = Draw::default();
         for k in 0..TRAPS { let on = self.fight == Some(k) && !self.calm; pose(&mut d, k, self.traps[k], if on { self.act } else { Act::None }, a, t); }
         let (mut eye, mut look) = walk(self.pos, w < h); let mut hub = [look[0].clamp(-7.5, 7.5), 1.75, 0.0];
@@ -49,7 +83,7 @@ impl Hall {
                 Act::None => {}
             } }
         }
-        let dpr = (window().device_pixel_ratio() as f32).min(1.6) * self.scale;
+        let dpr = (window().device_pixel_ratio() as f32).min(1.6) * self.pace.scale;
         self.gfx.draw(&Frame { t, hub, eye, look, lit: 11.0, omen: 0.0, theme: [1.0, 0.70, 0.34], gems: d.gems, props: d.props, rain: 0.0, charge, burst, tint, flash, dof: mix(0.75, 0.5, self.near) }, (w * dpr) as i32, (h * dpr) as i32);
     }
 }
@@ -58,27 +92,10 @@ impl Hall {
 impl Museum {
     #[wasm_bindgen(constructor)]
     pub fn new(host: HtmlElement) -> Result<Museum, JsValue> {
-        host.set_inner_html("<canvas aria-hidden=\"true\"></canvas>");
-        let canvas: HtmlCanvasElement = host.query_selector("canvas")?.unwrap().dyn_into()?;
-        let calm = window().match_media("(prefers-reduced-motion: reduce)")?.is_some_and(|m| m.matches());
-        let gfx = Gfx::new(canvas, true).inspect_err(web_error)?;
-        let hall: Shared = Rc::new(RefCell::new(Hall { host, gfx, traps: Default::default(), full: [false; TRAPS], gold: [false; TRAPS], want: 0.0, pos: 0.0, fight: None, near: 0.0, act: Act::None, since: 0.0, stone: 0, now: 0.0, last: 0.0, scale: 1.0, slow: 17.0, calm, running: false }));
-        let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::default();
-        let (a, k) = (hall.clone(), tick.clone());
-        *tick.borrow_mut() = Some(Closure::new(move |ms: f64| {
-            let mut h = a.borrow_mut();
-            if !h.host.is_connected() || h.gfx.lost() { h.running = false; return; }
-            h.frame(ms);
-            let _ = window().request_animation_frame(k.borrow().as_ref().unwrap().as_ref().unchecked_ref());
-        }));
-        Ok(Museum { hall, tick })
+        let gfx = Gfx::new(canvas_in(&host)?, Set::Hall).inspect_err(web_error)?;
+        Ok(Museum { hall: Rc::new(RefCell::new(Hall { host, gfx, traps: Default::default(), full: [false; TRAPS], gold: [false; TRAPS], want: 0.0, pos: 0.0, fight: None, near: 0.0, act: Act::None, since: 0.0, stone: 0, pace: Pace::default(), calm: calm(), running: false })), tick: Tick::default() })
     }
-    pub fn start(&self) {
-        let mut h = self.hall.borrow_mut();
-        if h.running { return; }
-        h.running = true; h.last = 0.0;
-        let _ = window().request_animation_frame(self.tick.borrow().as_ref().unwrap().as_ref().unchecked_ref());
-    }
+    pub fn start(&self) { run(&self.hall, &self.tick); }
     /// Exhibit `k`: does it hold mistakes, and was it ever emptied.
     pub fn set(&self, k: usize, full: bool, gold: bool) { let mut h = self.hall.borrow_mut(); if k < TRAPS { h.full[k] = full; h.gold[k] = gold; } }
     /// 0 the doors, 1 to 6 the traps, 7 the far end.
@@ -89,7 +106,7 @@ impl Museum {
         pick(eye, look, x, y, aspect).map_or(-1, |k| k as i32)
     }
     pub fn fight(&self, k: Option<usize>) { let mut h = self.hall.borrow_mut(); h.fight = k.filter(|k| *k < TRAPS); h.act = Act::None; }
-    fn act(&self, act: Act) { let mut h = self.hall.borrow_mut(); h.act = act; h.since = h.now; }
+    fn act(&self, act: Act) { let mut h = self.hall.borrow_mut(); h.act = act; h.since = h.pace.now; }
     pub fn hit(&self, stone: usize) { self.hall.borrow_mut().stone = stone.min(N - 1); self.act(Act::Hit); }
     pub fn strike(&self) { self.act(Act::Strike); }
     pub fn beaten(&self) { self.act(Act::Beaten); }

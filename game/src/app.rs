@@ -259,7 +259,7 @@ impl Campus {
         a.paused = false;
         if a.running { return; }
         // Set up the drawing on the first visit: the museum uses this game's stones without ever showing the campus.
-        if let Some(c) = a.canvas.take() { match Gfx::new(c, false) { Ok(g) => a.gfx = Some(g), Err(e) => { web_error(&e); a.note = "This browser can't show the 3D campus. You can still roll.".into(); a.ui(); } } }
+        if let Some(c) = a.canvas.take() { match Gfx::new(c, Set::Campus) { Ok(g) => a.gfx = Some(g), Err(e) => { web_error(&e); a.note = "This browser can't show the 3D campus. You can still roll.".into(); a.ui(); } } }
         a.running = true; a.rain(); a.last = 0.0;
         let _ = window().request_animation_frame(self.tick.borrow().as_ref().unwrap().as_ref().unchecked_ref());
     }

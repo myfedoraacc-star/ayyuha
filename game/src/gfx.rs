@@ -17,9 +17,13 @@ pub struct Frame {
     pub gems: Vec<Gem>, pub props: Vec<Prop>, pub rain: f32, pub charge: f32, pub burst: f32, pub tint: V3, pub flash: f32, pub dof: f32,
 }
 
+/// Which place this renderer draws.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Set { Campus, Hall, Office }
+
 pub struct Gfx {
     gl: Gl, pub canvas: HtmlCanvasElement,
-    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog, leaf: Prog, steam: Prog, key: Prog, moon: WebGlTexture, svp: M4, hall: bool,
+    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog, leaf: Prog, steam: Prog, key: Prog, moon: WebGlTexture, svp: M4, hall: bool, set: Set,
     mesh: WebGlVertexArrayObject, empty: WebGlVertexArrayObject, ranges: Vec<(i32, i32)>,
     hdr: bool, samples: i32, buf: Option<Buffers>, size: (i32, i32),
 }
@@ -28,14 +32,14 @@ const MODELS: &[u8] = include_bytes!("models.bin");
 const FULL: i32 = 4;
 
 impl Gfx {
-    /// `hall` draws the Trap Museum, otherwise the campus.
-    pub fn new(canvas: HtmlCanvasElement, hall: bool) -> Result<Gfx, JsValue> {
+    pub fn new(canvas: HtmlCanvasElement, set: Set) -> Result<Gfx, JsValue> {
         let opt = js_sys::Object::new();
         for (k, v) in [("antialias", false), ("alpha", false)] { js_sys::Reflect::set(&opt, &k.into(), &v.into())?; }
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &opt)?.ok_or("no WebGL 2")?.dyn_into()?;
         let hdr = gl.get_extension("EXT_color_buffer_float")?.is_some();
         let samples = gl.get_parameter(Gl::MAX_SAMPLES)?.as_f64().unwrap_or(0.0).min(4.0) as i32;
-        let prog = |v: &str, f: &str| program(&gl, v, f, hall);
+        let hall = set != Set::Campus;   // indoors
+        let prog = |v: &str, f: &str| program(&gl, v, f, set);
         let (scene, floor, gem) = (prog(sh::SCENE_VS, sh::SCENE_FS)?, prog(sh::FLOOR_VS, sh::FLOOR_FS)?, prog(sh::SCENE_VS, sh::GEM_FS)?);
         let (sky, rain, spark) = (prog(sh::SKY_VS, sh::SKY_FS)?, prog(sh::RAIN_VS, sh::RAIN_FS)?, prog(sh::SPARK_VS, sh::SPARK_FS)?);
         let (leaf, steam) = (prog(sh::LEAF_VS, sh::LEAF_FS)?, prog(sh::STEAM_VS, sh::STEAM_FS)?);
@@ -53,12 +57,12 @@ impl Gfx {
         let empty = gl.create_vertex_array().ok_or("vao")?;
         let key = prog(sh::MOON_VS, sh::MOON_FS)?;
         let moon = shadow_map(&gl).ok_or("shadows")?;
-        let mut g = Gfx { gl, canvas, moon, svp: [0.0; 16], hall, key, scene, floor, gem, sky, rain, spark, leaf, steam, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) };
+        let mut g = Gfx { gl, canvas, moon, svp: [0.0; 16], hall, set, key, scene, floor, gem, sky, rain, spark, leaf, steam, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) };
         if !hall { g.shadows([1.0, 4.0, -7.0], [-0.46, 0.74, 0.49], 24.0, &[]).ok_or("shadows")?; }
         Ok(g)
     }
     /// The part of the model file that never moves.
-    fn place(&self) -> (i32, i32) { if self.hall { *self.ranges.last().unwrap() } else { self.ranges[0] } }
+    fn place(&self) -> (i32, i32) { match self.set { Set::Campus => self.ranges[0], Set::Hall => self.ranges[42 + crate::rules::N], Set::Office => *self.ranges.last().unwrap() } }
     pub fn lost(&self) -> bool { self.gl.is_context_lost() }
 
     fn loc(&self, p: &Prog, n: &'static str) -> Option<WebGlUniformLocation> { p.u.borrow_mut().entry(n).or_insert_with(|| self.gl.get_uniform_location(&p.p, n)).clone() }
@@ -172,7 +176,7 @@ impl Gfx {
 
     pub fn draw(&mut self, f: &Frame, w: i32, h: i32) {
         if self.resize(w, h).is_none() { return; }
-        if self.hall { self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props); }
+        if self.hall { match self.set { Set::Office => self.shadows([0.0, 1.5, 0.0], [0.42, 0.80, 0.62], 6.5, &f.props), _ => self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props) }; }
         let (gl, b) = (&self.gl, self.buf.as_ref().unwrap());
         let aspect = w as f32 / h as f32;
         let (tx, ty) = lens(aspect);
@@ -191,11 +195,11 @@ impl Gfx {
         gl.bind_vertex_array(Some(&self.empty));
         let p = &self.floor; self.begin(p, f, &vp); self.tex(p, "refl", 0, &b.refl.tex); self.v2(p, "res", w as f32, h as f32);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
-        let p = &self.leaf; self.begin(p, f, &vp); gl.draw_arrays_instanced(Gl::TRIANGLES, 0, 6, if self.hall { 680 } else { 300 });
+        let p = &self.leaf; self.begin(p, f, &vp); gl.draw_arrays_instanced(Gl::TRIANGLES, 0, 6, match self.set { Set::Campus => 300, Set::Hall => 680, Set::Office => 0 });
         self.gems(f, &vp, 1.0);
         gl.enable(Gl::BLEND); gl.blend_func(Gl::ONE, Gl::ONE); gl.depth_mask(false); gl.bind_vertex_array(Some(&self.empty));
         if !self.hall { self.begin(&self.rain, f, &vp); self.f(&self.rain, "fall", f.rain); gl.draw_arrays(Gl::LINES, 0, 1800); }
-        let p = &self.steam; self.begin(p, f, &vp); self.f(p, "px", h as f32 * 0.11); gl.draw_arrays(Gl::POINTS, 0, if self.hall { 34 } else { 30 });
+        let p = &self.steam; self.begin(p, f, &vp); self.f(p, "px", h as f32 * 0.11); gl.draw_arrays(Gl::POINTS, 0, match self.set { Set::Campus => 30, Set::Hall => 34, Set::Office => (f.theme[1] * 9.0) as i32 });
         let p = &self.spark; self.begin(p, f, &vp);
         self.f(p, "charge", f.charge); self.f(p, "burst", f.burst); self.f(p, "px", h as f32 * 0.11); self.v3(p, "tint", f.tint);
         gl.draw_arrays(Gl::POINTS, 0, 380);
@@ -246,11 +250,11 @@ impl Gfx {
     }
 }
 
-fn program(gl: &Gl, vs: &str, fs: &str, hall: bool) -> Result<Prog, JsValue> {
+fn program(gl: &Gl, vs: &str, fs: &str, set: Set) -> Result<Prog, JsValue> {
     let p = gl.create_program().ok_or("program")?;
     for (kind, src) in [(Gl::VERTEX_SHADER, vs), (Gl::FRAGMENT_SHADER, fs)] {
         let s = gl.create_shader(kind).ok_or("shader")?;
-        gl.shader_source(&s, &format!("#version 300 es\n{}{}{src}", if hall { "#define HALL\n" } else { "" }, sh::COMMON)); gl.compile_shader(&s); gl.attach_shader(&p, &s);
+        gl.shader_source(&s, &format!("#version 300 es\n{}{}{src}", match set { Set::Campus => "", Set::Hall => "#define HALL\n", Set::Office => "#define HALL\n#define ROOM\n" }, sh::COMMON)); gl.compile_shader(&s); gl.attach_shader(&p, &s);
         if !gl.get_shader_parameter(&s, Gl::COMPILE_STATUS).as_bool().unwrap_or(false) { return Err(gl.get_shader_info_log(&s).unwrap_or_default().into()); }
     }
     gl.link_program(&p);

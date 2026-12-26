@@ -109,11 +109,7 @@ pub fn walk(p: f32, tall: bool) -> (V3, V3) {
 
 /// The trap under a point of the picture, given as -1 to 1 from left to right and bottom to top.
 pub fn pick(eye: V3, look: V3, x: f32, y: f32, aspect: f32) -> Option<usize> {
-    let unit = |v: V3| { let l = v.iter().map(|a| a * a).sum::<f32>().sqrt(); v.map(|a| a / l) };
-    let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let f = unit(std::array::from_fn(|i| look[i] - eye[i])); let r = unit([-f[2], 0.0, f[0]]); let u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    let (tx, ty) = lens(aspect);
-    let seen = |p: V3| { let d: V3 = std::array::from_fn(|i| p[i] - eye[i]); let z = dot(d, f); (dot(d, r) / (z * tx), dot(d, u) / (z * ty)) };
+    let seen = |p: V3| project(eye, look, p, aspect).unwrap_or((9.0, 9.0));
     (0..TRAPS).find(|&k| { let s = stand(k); let (a, b) = (seen([s - 1.3, 1.6, 0.0]).0, seen([s + 1.3, 1.6, 0.0]).0); x > a && x < b && y > seen([s, 0.0, 0.0]).1 && y < seen([s, 3.3, 0.0]).1 })
 }
 

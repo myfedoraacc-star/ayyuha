@@ -16,8 +16,16 @@ const vec2 PANEL = vec2(1.7,.85);
 float softbox(vec3 p,vec3 r,float ro){ if(r.y<.02) return 0.; vec3 c=vec3(hub.x-.5,5.2,3.0); vec3 h=p+r*(c.y-p.y)/r.y; vec2 q=abs(h.xz-c.xz)-PANEL; float e=.12+ro*2.6;
   return (1.-smoothstep(-e,e,q.x))*(1.-smoothstep(-e,e,q.y))*(1.-.62*ro); }
 float keylight(vec3 p,vec3 n){ vec3 c=vec3(hub.x-.5,5.2,3.0); float s=0.; for(int i=0;i<4;i++){ vec3 l=c+vec3((float(i&1)*2.-1.)*1.,0.,(float(i>>1)*2.-1.)*.5)-p; float d=dot(l,l); s+=max(dot(n,l)/sqrt(d),0.)/d; } return s*5.2; }
+#ifdef ROOM
+// -1 the bare bulb, 0 the desk lamp, 1 the window. theme says which are there: lamp, coffee, window.
+#define NEAR(x) 0.
+vec3 lantern(float i){ return i<-.5?vec3(.7,3.33,.6):i<.5?vec3(-.95,1.56,.75):vec3(-4.2,2.8,.6); }
+vec3 warmth(float i){ return i<-.5?vec3(1.,.60,.30)*3.1*(.97+.03*sin(t*2.)):i<.5?vec3(1.,.70,.36)*1.5*theme.x:vec3(.34,.50,.82)*2.6*theme.z; }
+#else
+#define NEAR(x) round((x)/3.)
 vec3 lantern(float i){ return vec3(clamp(i,-3.,3.)*3.,2.55,-1.30); }
-const vec3 WARM = vec3(1.,.56,.24);
+vec3 warmth(float i){ return vec3(1.,.56,.24); }
+#endif
 #endif
 // Night sky. omen 1 adds the aurora, 2 the eclipse.
 vec3 sky(vec3 d){
@@ -36,7 +44,11 @@ vec3 sky(vec3 d){
 }
 uniform mat4 svp; uniform sampler2DShadow moon;
 #ifdef HALL
+#ifdef ROOM
+const vec3 MOON = vec3(.42,.80,.62);
+#else
 const vec3 MOON = vec3(-.28,.84,.46);
+#endif
 #else
 const vec3 MOON = vec3(-.46,.74,.49);
 #endif
@@ -66,7 +78,11 @@ void main(){
   // Surface: grain, depth of the bumps, roughness, metal. Everything below is noise, so nothing repeats.
   float fr=9., dp=.10, ro=.55, me=0.; vec3 q=lo;
   float a=n3(lo*2.3), b=n3(lo*6.1+a*2.);
+#ifdef ROOM
+  if(kind<1.5){ dp=.05; ro=.85; }
+#else
   if(kind<1.5){ dp=.22; ro=.8; }
+#endif
   else if(kind<6.5){ float vein=pow(1.-abs(sin((lo.x+lo.y*.7+lo.z*.4)*2.4+a*5.+b*1.6)),7.); tone=mix(tone*(.72+.4*a),vec3(.20,.19,.18),vein*.55); ro=.30+.25*b; dp=.05; }
   else if(kind<7.5){ me=1.; ro=.30+.30*a; fr=9.; dp=.05; tone*=.8+.3*b; }
   else if(kind<8.5){ q=lo*vec3(1.,1.,.12); fr=30.; dp=.14; ro=.42+.3*b; tone*=.65+.6*n3(q*22.); }
@@ -86,9 +102,11 @@ void main(){
   c+=f0*me*(.10+.34*gold)*mix(vec3(.75,.42,.20),vec3(1.,.92,.78),smoothstep(-.3,.8,r.y));   // metal has only the warm hall to mirror
   c+=(dif*keylight(w,n)*sh+F*softbox(w,r,ro)*2.6*sh)*vec3(1.,.94,.84);
   float ex=mix(260.,14.,ro);
-  for(int i=-1;i<=1;i++){ float k=round(w.x/3.)+float(i); if(abs(k)>3.) continue; vec3 l=lantern(k)-w; float d=dot(l,l); vec3 ld=l/sqrt(d); float fl=.93+.07*sin(t*3.+k*4.); 
-    c+=(dif*max(dot(n,ld),0.)*2.6+F*pow(max(dot(r,ld),0.),ex)*(2.+10.*(1.-ro)))*WARM*fl/(.35+d); }
-  float ex0=clamp(floor(w.x/3.)*3.+1.5,-7.5,7.5); vec3 l=vec3(ex0,1.7,-1.75)-w; float d=dot(l,l); c+=dif*WARM*max(dot(n,l/sqrt(d))*.5+.5,0.)*.55/(.5+d);
+  for(int i=-1;i<=1;i++){ float k=NEAR(w.x)+float(i); if(abs(k)>3.) continue; vec3 l=lantern(k)-w; float d=dot(l,l); vec3 ld=l/sqrt(d); float fl=.93+.07*sin(t*3.+k*4.); 
+    c+=(dif*max(dot(n,ld),0.)*2.6+F*pow(max(dot(r,ld),0.),ex)*(2.+10.*(1.-ro)))*warmth(k)*fl/(.35+d); }
+#ifndef ROOM
+  float ex0=clamp(floor(w.x/3.)*3.+1.5,-7.5,7.5); vec3 l=vec3(ex0,1.7,-1.75)-w; float d=dot(l,l); c+=dif*warmth(0.)*max(dot(n,l/sqrt(d))*.5+.5,0.)*.55/(.5+d);
+#endif
   c+=fr0*vec3(.05,.11,.12)*(1.-ro)+fx.y*vec3(.55,.06,.02);
   o=vec4(fog(c,w),1.);
 }
@@ -131,6 +149,16 @@ vec2 drops(vec2 p){ vec2 g=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*(1.4+float(k
 vec3 mirror(vec2 uv,vec2 g,float s){ vec3 c=vec3(0.); for(int i=0;i<6;i++){ float k=(float(i)-2.5)/2.5; c+=texture(refl,uv+g+vec2(k*s*.25,k*s)).rgb; } return c/6.; }
 void main(){
   vec3 v=normalize(cam-w), c; vec2 uv=gl_FragCoord.xy/res; float sh=mix(.3,1.,shade(w,vec3(0.,1.,0.)));
+#ifdef ROOM
+  // Floorboards, waxed unevenly. Past the edge of the room there is nothing.
+  vec2 u=vec2(w.x*.42+h1(floor(w.z*3.1))*3.,w.z*3.1); vec2 id=floor(u), f=fract(u); float gap=smoothstep(.0,.05,min(f.y,1.-f.y))*smoothstep(.0,.008,min(f.x,1.-f.x));
+  float a=noise(vec2(w.x*2.2+h2(id)*40.,w.z*46.)), b=fbm(w.xz*.9+3.); vec3 tone=mix(vec3(.13,.065,.032),vec3(.24,.13,.062),h2(id)*.6+a*.4)*(.35+.65*gap)*(.75+.5*b);
+  float ro=clamp(.22+.6*b,.1,.8); vec2 g=(vec2(noise(u*vec2(9.,3.)),noise(u*vec2(9.,3.)+5.))-.5)*.005; vec3 n=normalize(vec3(g.x*4.,1.,g.y*4.));
+  c=tone*(keylight(w,n)*sh*.55+.05); for(int i=-1;i<=1;i++){ vec3 l=lantern(float(i))-w; float d=dot(l,l); c+=tone*warmth(float(i))*2.6*max(l.y/sqrt(d),0.)/(.6+d); }
+  float fr=.04+.96*pow(1.-max(v.y,0.),5.); c=mix(c,mirror(uv,g,mix(.004,.05,ro)),clamp(fr+.10,0.,.8)*(1.-.7*ro)*gap);
+  vec2 e=abs(w.xz-vec2(.3,.1))-vec2(4.8,3.5); float out_=max(e.x,e.y); c=mix(c,vec3(.010,.017,.020)+mirror(uv,g,.03)*.10,smoothstep(-.02,.02,out_));
+  o=vec4(c,1.); return;
+#endif
   if(w.z>1.84&&w.z<3.&&abs(w.x)<10.08){
     // Water: the view bends at the rippled surface and lands on the mosaic under it.
     vec2 p=w.xz; float e=.02; float h0=noise(p*4.+t*.5)+.5*noise(p*9.-t*.7); vec2 g=(vec2(noise((p+vec2(e,0.))*4.+t*.5)+.5*noise((p+vec2(e,0.))*9.-t*.7),noise((p+vec2(0.,e))*4.+t*.5)+.5*noise((p+vec2(0.,e))*9.-t*.7))-h0)/e*.022+drops(p*.7)*.05;
@@ -139,7 +167,7 @@ void main(){
     vec3 tile=mix(mix(vec3(.02,.16,.17),vec3(.05,.34,.33),k),vec3(.70,.46,.12),step(.93,h2(id+7.)))*(.35+.65*gr);
     float ca=pow(1.-abs(noise(b*6.+t*.45)-noise(b*6.4-t*.4+9.)),16.);
     c=tile*(keylight(w,vec3(0.,1.,0.))*sh*.8+.10)*(.55+2.1*ca*sh);
-    for(int i=-1;i<=1;i++){ vec3 l=lantern(round(w.x/3.)+float(i))-w; c+=tile*WARM*1.6*max(normalize(l).y,0.)/(1.+dot(l,l)); }
+    for(int i=-1;i<=1;i++){ vec3 l=lantern(NEAR(w.x)+float(i))-w; c+=tile*warmth(0.)*1.6*max(normalize(l).y,0.)/(1.+dot(l,l)); }
     c*=exp(-vec3(1.5,.35,.30)*.42/max(-rd.y,.3));
     float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.); c=mix(c,mirror(uv,g*vec2(.10,.16),.004)+vec3(1.,.94,.84)*softbox(w,reflect(-v,n),.05)*2.2,clamp(fr*1.25,0.,.9));
   } else {
@@ -148,7 +176,7 @@ void main(){
     float a=fbm(s), vein=pow(1.-abs(sin((s.x+s.y*.6)*2.2+a*7.)),9.); vec3 tone=mix(vec3(.050,.066,.070),vec3(.42,.40,.36),ck); tone=mix(tone*(.75+.5*a),ck>.5?vec3(.16,.15,.14):vec3(.34,.27,.14),vein*.5)*(1.-.7*line);
     float ro=clamp(.10+.75*fbm(u*.9+3.),.08,.8); vec2 g=(vec2(noise(u*14.),noise(u*14.+5.))-.5)*.004*(1.+ro); vec3 n=normalize(vec3(g.x*4.,1.,g.y*4.));
     c=tone*(keylight(w,n)*sh+.05);
-    for(int i=-1;i<=1;i++){ vec3 l=lantern(round(w.x/3.)+float(i))-w; c+=tone*WARM*2.6*max(normalize(l).y,0.)/(.6+dot(l,l)); }
+    for(int i=-1;i<=1;i++){ vec3 l=lantern(NEAR(w.x)+float(i))-w; c+=tone*warmth(0.)*2.6*max(normalize(l).y,0.)/(.6+dot(l,l)); }
     float fr=.05+.95*pow(1.-max(v.y,0.),5.); c=mix(c,mirror(uv,g,mix(.002,.045,ro)),clamp(fr+.16,0.,.8)*(1.-.65*ro)*(1.-line)); c+=vec3(1.,.94,.84)*softbox(w,reflect(-v,n),ro)*fr*3.*sh;
   }
   o=vec4(fog(c,w),1.);
@@ -204,7 +232,13 @@ pub const RAIN_FS: &str = "in float a; out vec4 o; void main(){ o=vec4(vec3(.55,
 pub const SPARK_VS: &str = r#"
 uniform mat4 vp; uniform float charge, burst, px; uniform vec3 tint; out vec3 k;
 void main(){ float i=float(gl_VertexID), a=h1(i)*6.283, b=h1(i+.5); vec3 g=hub, p;
-  if(i<90.){ p=vec3(hub.x+cos(a+t*.05)*(1.5+b*9.),.3+mod(h1(i+.2)*5.+t*.12,5.),sin(a+t*.05)*(1.5+b*9.)); k=mix(theme,vec3(1.,.75,.4),step(.6,b))*.5*(.5+.5*sin(t*1.5+i)); }
+  if(i<90.){ p=vec3(hub.x+cos(a+t*.05)*(1.5+b*9.),.3+mod(h1(i+.2)*5.+t*.12,5.),sin(a+t*.05)*(1.5+b*9.)); k=mix(
+#ifdef ROOM
+    vec3(1.,.8,.5)*.25
+#else
+    theme
+#endif
+    ,vec3(1.,.75,.4),step(.6,b))*.5*(.5+.5*sin(t*1.5+i)); }
   else if(burst<1.){ vec3 d=normalize(vec3(cos(a),h1(i+.8)*1.7-.6,sin(a))); p=g+d*(1.-pow(1.-burst,3.))*(1.+b*3.6)-vec3(0.,burst*burst*1.5,0.); k=tint*2.2*pow(1.-burst,1.5); }
   else { float s=fract(h1(i+.3)+t*.9); float r=(1.-s)*(1.6+b*2.2); p=g+vec3(cos(a+s*7.)*r,(b-.5)*r*1.4,sin(a+s*7.)*r); k=tint*1.6*charge*s; }
   gl_Position=vp*vec4(p,1.); gl_PointSize=px*(.5+b)/gl_Position.w; }"#;
@@ -250,7 +284,7 @@ void main(){ vec3 c; if(k.x>.90){ float a=atan(q.y,q.x); if(length(q)>.62+.3*cos
     c*=.7+.5*smoothstep(.0,.12,abs(q.x)); }
   vec3 n=normalize(nn);
 #ifdef HALL
-  float s=mix(.3,1.,shade(w,n)); vec3 l=c*(keylight(w,n)*s*vec3(1.,.94,.84)+vec3(.05,.07,.07)); for(int i=-1;i<=1;i++){ vec3 d=lantern(round(w.x/3.)+float(i))-w; l+=c*WARM*2.2/(.5+dot(d,d)); }
+  float s=mix(.3,1.,shade(w,n)); vec3 l=c*(keylight(w,n)*s*vec3(1.,.94,.84)+vec3(.05,.07,.07)); for(int i=-1;i<=1;i++){ vec3 d=lantern(NEAR(w.x)+float(i))-w; l+=c*warmth(0.)*2.2/(.5+dot(d,d)); }
 #else
   vec3 l=c*(vec3(.10,.18,.22)+vec3(.42,.70,.80)*.7*shade(w,n)); for(int i=0;i<4;i++){ vec3 d=LAMP[i]-w; l+=c*vec3(1.,.66,.34)*7./(1.+dot(d,d)); }
 #endif
@@ -259,12 +293,20 @@ void main(){ vec3 c; if(k.x>.90){ float a=atan(q.y,q.x); if(length(q)>.62+.3*cos
 pub const STEAM_VS: &str = r#"
 uniform mat4 vp; uniform float px; out float a; flat out float s;
 void main(){ float i=float(gl_VertexID), b=h1(i+.2); float g=fract(t*(.05+.05*b)+h1(i)); vec3 p;
-#ifdef HALL
+#ifdef ROOM
+  p=vec3(-3.95+(h1(i+.4)-.5)*.2,1.15+g*1.1,.35+(h1(i+.8)-.5)*.8); a=.55;
+#elif defined(HALL)
   p=vec3(hub.x+(h1(i+.4)-.5)*9.,.05+g*2.1,2.42+(h1(i+.8)-.5)*.8); a=.34;
 #else
   const vec3 V[5]=vec3[5](vec3(-10.6,3.6,-1.6),vec3(-15.,13.7,-10.8),vec3(-11.2,13.7,-9.6),vec3(3.9,.05,3.6),vec3(-8.6,3.6,-2.2)); p=V[gl_VertexID%5]+vec3(g*.9,g*2.6,0.); a=.55;
 #endif
-  p.x+=sin(t*.4+i)*.25*g; s=i; a*=sin(g*3.1416)*(1.-g*.4); gl_Position=vp*vec4(p,1.); gl_PointSize=min(px*(5.+13.*g)/gl_Position.w,900.); }"#;
+  p.x+=sin(t*.4+i)*.25*g; s=i; a*=sin(g*3.1416)*(1.-g*.4); gl_Position=vp*vec4(p,1.); gl_PointSize=min(px*
+#ifdef ROOM
+    (1.6+4.*g)
+#else
+    (5.+13.*g)
+#endif
+    /gl_Position.w,900.); }"#;
 pub const STEAM_FS: &str = r#"
 in float a; flat in float s; out vec4 o;
 void main(){ vec2 q=gl_PointCoord*2.-1.; float d=1.-smoothstep(.1,1.,length(q)); float n=fbm(q*1.6+vec2(s*3.7,t*.25+s)); o=vec4(vec3(.62,.72,.72)*a*d*smoothstep(.30,.78,n)*.55,1.); }"#;

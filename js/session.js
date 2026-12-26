@@ -168,19 +168,21 @@ function finish() {
     state.outside.push(...o.misses.map((m) => ({ ...m, unit: s.unit, date: today() })));
   } else {
     if (s.phase === 'warmup') s.ids = s.warm.filter((id) => s.checked[id]);   // bank practice counts only what was answered
-    if (!s.ids.length) { state.session = null; closeCalc(); save(); return go('#/bank'); }
+    if (!s.ids.length) { state.session = null; closeCalc(); save(); return go(s.job ? '#/agency' : '#/bank'); }
     total = s.ids.length; right = total - missedIds(s).length; }
   const result = { i: s.i, date: today(), short: s.short, right, total, scores };
   if (s.i !== null) state.done.push(result);
   SAT.addLog(state, s.i !== null ? `Class ${s.i + 1}: ${sessionTitle(s)}` : sessionTitle(s), SAT.score(result));
-  ui.last = { type: s.type, title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
+  const paid = s.job ? SAT.pay(state, right, 3) : 0;
+  state.agency.coins += paid;
+  ui.last = { job: s.job, paid, type: s.type, title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
   state.session = null; closeCalc(); save(); render(); scrollTo(0, 0);
 }
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
-  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 3 : 6} rolls</mark> are waiting on your campus.</p>` : ''}
-    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : l.type === 'bank' ? '<a class="btn primary big" href="#/bank">Back to the question bank</a><a class="btn big" href="#/">Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
+  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.job ? `<p>You earned <mark>${coins(l.paid)}</mark>. You have ${state.agency.coins}.</p>` : ''}${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 3 : 6} rolls</mark> are waiting on your campus.</p>` : ''}
+    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : l.job ? '<a class="btn primary big" href="#/agency">Back to the agency</a><a class="btn big" href="#/">Today</a>' : l.type === 'bank' ? '<a class="btn primary big" href="#/bank">Back to the question bank</a><a class="btn big" href="#/">Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
 }
 
 // Highlighter: select passage text, press Highlight (or H). Click a highlight to remove it.

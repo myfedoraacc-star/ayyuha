@@ -81,7 +81,7 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
+const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/agency', 'Agency', 'case'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // A side menu and one page. The page's heading becomes the large title, except on Today, where the class name is the headline.
 const shell = (body, at) => {
@@ -254,7 +254,7 @@ function render() {
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'agency' ? (p[1] === 'files' ? agencyFilesView() : agencyView()) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
   paintHighlights();
   typeset(app);
@@ -263,13 +263,14 @@ function render() {
   lastView = key;
   // A fight belongs to the museum, a stone's question to Campus. A save from another device can replace the fight.
   if (fighting() && !deal.over && deal !== state.museum.fight) { if (state.museum.fight) { deal = state.museum.fight; drawDeal(); } else closeDeal(); }
-  if (route() !== (fighting() ? '#/errors' : '#/campus')) closeDeal();
-  mountGame(); mountMuseum();
+  if (inCase() && deal !== state.agency.cases[deal.id]) { if (state.agency.cases[deal.id]) { deal = Object.assign(state.agency.cases[deal.id], { view: 'file' }); setBoard(deal); drawDeal(); } else closeDeal(); }
+  if (inCase() ? !route().startsWith('#/agency') : route() !== (fighting() ? '#/errors' : '#/campus')) closeDeal();
+  mountGame(); mountMuseum(); mountAgency();
   syncTimer();
 }
 
 const ACTIONS = {
-  ...DEAL, ...FIGHT,
+  ...DEAL, ...FIGHT, ...AGENCY,
   menu: () => toggleMenu(),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),

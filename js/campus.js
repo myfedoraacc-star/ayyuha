@@ -93,6 +93,7 @@ const gem = (color) => `<i class="gem" style="--c:${color}"></i>`;
 
 function drawDeal() {
   if (fighting()) return drawFight();
+  if (inCase()) return drawCase();
   const s = deal, id = s.ids[0], q = SAT.byId[id], all = stones(), st = all[s.stone], shown = s.checked[id];
   const keep = document.activeElement?.id, tops = ['pane-a', 'pane-b'].map((p) => document.getElementById(p)?.scrollTop || 0);
   const next = nextOpen(s.k), up = all[s.stone + 1];
@@ -131,7 +132,7 @@ const DEAL = {
   'test-rolls': () => game?.give(20), tour: () => game?.tour(),
   'deal-open': (e, d) => openCard(+d.k), 'deal-next': (e, d) => openCard(+d.k), 'deal-bag': () => openBag(),
   // Leaving after an answer still plays its result on the campus.
-  'deal-close': () => (fighting() ? leaveFight() : closeDeal(deal && deal.right !== null ? (deal.right ? 1 : 2) : 0)),
+  'deal-close': () => (fighting() ? leaveFight() : inCase() ? leaveCase() : closeDeal(deal && deal.right !== null ? (deal.right ? 1 : 2) : 0)),
   'deal-done': () => closeDeal(deal.right ? 1 : 2),
   'deal-check': () => {
     const s = deal, id = s.ids[0];
