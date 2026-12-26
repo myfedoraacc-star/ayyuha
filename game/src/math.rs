@@ -8,6 +8,8 @@ pub fn place(at: V3, spin: f32, tilt: f32, s: f32) -> M4 {
     [cy * s, 0.0, -sy * s, 0.0, sy * sx * s, cx * s, cy * sx * s, 0.0, sy * cx * s, -sx * s, cy * cx * s, 0.0, at[0], at[1], at[2], 1.0]
 }
 
+/// Half the view's width and height, one metre from the eye.
+pub fn lens(aspect: f32) -> (f32, f32) { let ty = if aspect < 1.0 { 0.62 } else { 0.44 }; (ty * aspect, ty) }
 /// A solid moving model. `coat` colours the parts made to take it.
 /// `fx`: how golden it is, and how hot it glows, both 0 to 1.
 pub struct Prop { pub model: usize, pub m: M4, pub coat: V3, pub fx: [f32; 2] }

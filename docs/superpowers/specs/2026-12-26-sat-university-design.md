@@ -119,3 +119,6 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - A win pays 3 rolls. A loss cracks the stone won last, repairable from the next day.
 - Fights are saved, so a reload resumes them. The question area stays as quiet as in class. No sounds.
 - Calculator: the site has its own, everywhere. The old one needed a Desmos key and opened behind Campus questions.
+- After feedback: the hall has one slim label at the bottom, never a card over the traps. Arrow keys and the arrow buttons walk,
+  one click walks to a trap, a double click or double tap opens it with the camera closing in. "Why did you miss it?" is asked
+  right after every miss, in the question bank, warm-ups, Campus and fights, and can be changed in the plain list.

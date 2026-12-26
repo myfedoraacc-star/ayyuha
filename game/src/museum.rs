@@ -94,10 +94,10 @@ pub fn throw(out: &mut Draw, k: usize, stone: usize, a: f32) {
 pub fn walk(p: f32, tall: bool) -> (V3, V3) {
     let stop = |i: i32| -> (V3, V3) {
         match (i, tall) {
-            (0, false) => ([-1.4, 2.5, 12.4], [0.0, 2.25, 0.0]), (0, true) => ([0.0, 2.6, 13.0], [0.0, 1.2, 0.0]),
+            (0, false) => ([-1.4, 2.5, 12.4], [0.0, 2.25, 0.0]), (0, true) => ([0.0, 2.6, 13.0], [0.0, 1.5, 0.0]),
             (7, false) => ([12.6, 3.3, 8.6], [2.0, 1.1, -0.6]), (7, true) => ([11.8, 3.4, 9.6], [3.2, 0.4, -0.6]),
-            (_, false) => { let x = stand(i as usize - 1); ([x - 2.1, 2.75, 6.7], [x - 1.25, 1.28, 0.0]) }
-            _ => { let x = stand(i as usize - 1); ([x - 1.2, 2.9, 8.0], [x + 0.05, 0.45, 0.0]) }
+            (_, false) => { let x = stand(i as usize - 1); ([x - 1.0, 2.65, 6.5], [x - 0.05, 1.18, 0.0]) }
+            _ => { let x = stand(i as usize - 1); ([x - 1.0, 2.8, 7.4], [x + 0.05, 0.85, 0.0]) }
         }
     };
     let p = p.clamp(0.0, 7.0); let i = p.floor().min(6.0); let k = ease(0.12, 0.88, p - i); let ((a, b), (c, d)) = (stop(i as i32), stop(i as i32 + 1));
@@ -105,6 +105,16 @@ pub fn walk(p: f32, tall: bool) -> (V3, V3) {
     let away = bump(p - i, 0.0, 1.0) * if (1.0..6.0).contains(&p) { 0.9 } else { 0.0 };
     let mut eye: V3 = std::array::from_fn(|n| mix(a[n], c[n], k)); eye[2] += away;
     (eye, std::array::from_fn(|n| mix(b[n], d[n], k)))
+}
+
+/// The trap under a point of the picture, given as -1 to 1 from left to right and bottom to top.
+pub fn pick(eye: V3, look: V3, x: f32, y: f32, aspect: f32) -> Option<usize> {
+    let unit = |v: V3| { let l = v.iter().map(|a| a * a).sum::<f32>().sqrt(); v.map(|a| a / l) };
+    let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let f = unit(std::array::from_fn(|i| look[i] - eye[i])); let r = unit([-f[2], 0.0, f[0]]); let u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    let (tx, ty) = lens(aspect);
+    let seen = |p: V3| { let d: V3 = std::array::from_fn(|i| p[i] - eye[i]); let z = dot(d, f); (dot(d, r) / (z * tx), dot(d, u) / (z * ty)) };
+    (0..TRAPS).find(|&k| { let s = stand(k); let (a, b) = (seen([s - 1.3, 1.6, 0.0]).0, seen([s + 1.3, 1.6, 0.0]).0); x > a && x < b && y > seen([s, 0.0, 0.0]).1 && y < seen([s, 3.3, 0.0]).1 })
 }
 
 #[cfg(test)]
@@ -120,6 +130,15 @@ mod tests {
                 assert!(m.iter().all(|x| x.is_finite())); assert!((m[12] - stand(k)).abs() < 2.4 && m[13] > 0.0 && m[14].abs() < 4.0, "trap {k} left its stand");
             }
         } } }
+    }
+    #[test]
+    fn a_click_finds_the_trap_it_landed_on() {
+        for (tall, aspect) in [(false, 1.5), (true, 0.5)] { for k in 0..TRAPS {
+            let (e, l) = walk(k as f32 + 1.0, tall);
+            assert_eq!(pick(e, l, 0.0, 0.1, aspect), Some(k)); assert_eq!(pick(e, l, 0.0, 0.99, aspect), None);
+        } }
+        let (e, l) = walk(3.0, false);
+        assert_eq!(pick(e, l, 0.75, 0.1, 1.5), Some(3)); assert_eq!(pick(e, l, -0.75, 0.1, 1.5), Some(1));
     }
     #[test]
     fn the_walk_is_continuous_and_stays_in_the_hall() {

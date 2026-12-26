@@ -243,6 +243,16 @@ let wasm_bindgen = (function(exports) {
             return this;
         }
         /**
+         * The trap under a point of the picture (see `pick`), or -1.
+         * @param {number} x
+         * @param {number} y
+         * @returns {number}
+         */
+        pick(x, y) {
+            const ret = wasm.museum_pick(this.__wbg_ptr, x, y);
+            return ret;
+        }
+        /**
          * 0 the doors, 1 to 6 the traps, 7 the far end.
          * @param {number} p
          */

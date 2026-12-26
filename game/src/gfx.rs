@@ -175,7 +175,7 @@ impl Gfx {
         if self.hall { self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props); }
         let (gl, b) = (&self.gl, self.buf.as_ref().unwrap());
         let aspect = w as f32 / h as f32;
-        let ty = if aspect < 1.0 { 0.62 } else { 0.44 }; let tx = ty * aspect;
+        let (tx, ty) = lens(aspect);
         let (near, far) = (0.2f32, 140.0f32);
         let fwd = unit(sub(f.look, f.eye)); let right = unit(cross(fwd, [0.0, 1.0, 0.0])); let up = cross(right, fwd);
         let view = [right[0], up[0], -fwd[0], 0.0, right[1], up[1], -fwd[1], 0.0, right[2], up[2], -fwd[2], 0.0, -dot(right, f.eye), -dot(up, f.eye), dot(fwd, f.eye), 1.0];

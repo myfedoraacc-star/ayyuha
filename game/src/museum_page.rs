@@ -83,6 +83,11 @@ impl Museum {
     pub fn set(&self, k: usize, full: bool, gold: bool) { let mut h = self.hall.borrow_mut(); if k < TRAPS { h.full[k] = full; h.gold[k] = gold; } }
     /// 0 the doors, 1 to 6 the traps, 7 the far end.
     pub fn scroll(&self, p: f32) { self.hall.borrow_mut().want = p; }
+    /// The trap under a point of the picture (see `pick`), or -1.
+    pub fn pick(&self, x: f32, y: f32) -> i32 {
+        let h = self.hall.borrow(); let aspect = h.host.client_width() as f32 / h.host.client_height().max(1) as f32; let (eye, look) = walk(h.pos, aspect < 1.0);
+        pick(eye, look, x, y, aspect).map_or(-1, |k| k as i32)
+    }
     pub fn fight(&self, k: Option<usize>) { let mut h = self.hall.borrow_mut(); h.fight = k.filter(|k| *k < TRAPS); h.act = Act::None; }
     fn act(&self, act: Act) { let mut h = self.hall.borrow_mut(); h.act = act; h.since = h.now; }
     pub fn hit(&self, stone: usize) { self.hall.borrow_mut().stone = stone.min(N - 1); self.act(Act::Hit); }

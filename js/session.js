@@ -72,6 +72,10 @@ function questionBody(s, id, head, after = '') {
     <section class="pane" id="pane-b" aria-label="Question">${head}${wide ? '' : figure(q.figure)}<div class="stem">${paras(q.q)}</div>${choices}${after}</section></div>`;
 }
 
+// Asked on the spot, right after a miss. The answer decides which trap the question goes to.
+const whyMissed = (id) => { const m = state.misses[id]; return `<fieldset class="reasons"><legend>Why did you miss it?</legend>${SAT.REASONS.map((r, k) => `<label><input type="radio" name="reason" id="r${k}" value="${k}" data-reason="${id}" ${m?.reason === r ? 'checked' : ''}>${r}</label>`).join('')}<p class="hint">${m?.reason ? `Caught in ${TRAPS[SAT.REASONS.indexOf(m.reason)].replace('The', 'the')}. It waits for you in the Trap museum.` : 'Pick one and it goes to that trap in the museum.'}</p></fieldset>`; };
+const missedNow = (s, id) => (state.misses[id] && !SAT.isRight(SAT.byId[id], s.ans[id]) ? whyMissed(id) : '');
+
 function explain(s, id) {
   const q = SAT.byId[id], g = s.ans[id], right = SAT.isRight(q, g);
   const trap = right ? '' : q.type === 'grid' ? q.trap : answered(s, id) ? q.wrong[g] : '';
@@ -83,7 +87,7 @@ const flagBtn = (id) => `<button class="link" data-act="flag" data-id="${id}">${
 function warmupView(s) {
   const id = s.warm[s.pos], q = SAT.byId[id], shown = s.checked[id];
   const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><span>${s.type === 'bank' ? `${esc(SAT.units[q.skill].name)}, ${q.level}` : 'Warm-up, no timer'}</span></div>`;
-  const after = shown ? explain(s, id) + flagBtn(id) : '';
+  const after = shown ? missedNow(s, id) + explain(s, id) + flagBtn(id) : '';
   return `<div class="exam">${bar(s, mathTools(id))}${ui.formulas && SAT.isMath(q) ? FORMULAS : ''}${questionBody(s, id, head, after)}
     <footer class="exam-foot">${s.type === 'bank' ? '<button class="btn" data-act="finish">Finish now</button>' : '<span></span>'}<span class="muted">${s.pos + 1} of ${s.warm.length}</span><div>${shown
     ? `<button class="btn primary" data-act="warm-next">${s.pos + 1 < s.warm.length ? 'Next' : s.type === 'bank' ? 'Finish' : 'Continue'}</button>`
@@ -130,7 +134,7 @@ function reviewView(s) {
   if (!miss.length) return `${bar(s)}<main class="page narrow"><h1><mark>${s.ids.length} of ${s.ids.length} correct</mark></h1><p>Nothing to review.</p><div class="actions"><button class="btn primary big" data-act="finish">Finish</button></div></main>`;
   const id = miss[s.pos], m = state.misses[id] || {}, open = miss.filter((x) => state.misses[x] && !state.misses[x].reason).length;
   const head = `<div class="q-head"><span class="num">${s.ids.indexOf(id) + 1}</span><span>${answered(s, id) ? 'Missed' : 'Not answered'}</span></div>`;
-  const after = `${explain(s, id)}<fieldset class="reasons"><legend>Why did you miss it?</legend>${SAT.REASONS.map((r, k) => `<label><input type="radio" name="reason" id="r${k}" value="${k}" data-reason="${id}" ${m.reason === r ? 'checked' : ''}>${r}</label>`).join('')}</fieldset>
+  const after = `${explain(s, id)}${whyMissed(id)}
     ${flagBtn(id)}`;
   return `<div class="exam">${bar(s, `<span class="muted">${right} of ${s.ids.length} correct</span>`)}${questionBody(s, id, head, after)}
     <footer class="exam-foot"><button class="btn" data-act="rev-prev" ${s.pos ? '' : 'disabled'}>Back</button><span class="muted">Miss ${s.pos + 1} of ${miss.length}</span>

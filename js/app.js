@@ -221,7 +221,7 @@ function errorListView() {
   const why = Object.entries(count).sort((a, b) => b[1] - a[1]);
   return shell(`<h1>Error log</h1><p><a href="#/errors">Back to the Trap museum</a></p>${!list.length && !state.outside.length ? '<p class="lead">No misses yet. Every question you miss lands here, returns in later warm-ups, and leaves after two correct answers in a row.</p>' : ''}
     ${why.length ? `<h2>Why you miss</h2><table class="data"><thead><tr><th>Reason</th><th>Misses</th></tr></thead><tbody>${why.map(([r, n]) => `<tr><th scope="row">${esc(r)}</th><td>${n}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${list.length ? `<h2>From this site</h2><div class="actions"><button class="btn primary" data-act="mistakes" data-unit="">Practice ${plural(Math.min(12, list.length), 'missed question')}</button></div><ul class="log">${list.map(([id, m]) => `<li><div><strong>${esc(SAT.units[SAT.byId[id].skill].name)}</strong><p>${preview(SAT.byId[id])}</p></div><span class="info">${esc(m.reason || 'No reason yet')}<br>${shortDate(m.date)}</span></li>`).join('')}</ul>` : ''}
+    ${list.length ? `<h2>From this site</h2><div class="actions"><button class="btn primary" data-act="mistakes" data-unit="">Practice ${plural(Math.min(12, list.length), 'missed question')}</button></div><ul class="log">${list.map(([id, m]) => `<li><div><strong>${esc(SAT.units[SAT.byId[id].skill].name)}</strong><p>${preview(SAT.byId[id])}</p></div><span class="info">${reasonSelect(id)}${shortDate(m.date)}</span></li>`).join('')}</ul>` : ''}
     ${state.outside.length ? `<h2>From practice tests</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
 }
 
@@ -297,7 +297,7 @@ const ACTIONS = {
     if (s.crossed[id].includes(k) && String(s.ans[id]) === String(k)) delete s.ans[id];
     save(); paint(); document.querySelector(`.strike[data-k="${k}"]`)?.focus();
   },
-  'warm-check': () => { const s = state.session, id = s.warm[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today()); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.explain')?.scrollIntoView({ block: 'nearest' }); },
+  'warm-check': () => { const s = state.session, id = s.warm[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today()); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.reasons, .explain')?.scrollIntoView({ block: 'nearest' }); },
   'warm-next': () => { const s = state.session; if (++s.pos >= s.warm.length) { if (s.type === 'bank') return finish(); s.pos = 0; s.phase = 'notes'; closeCalc(); } save(); render(); scrollTo(0, 0); },
   'begin-main': () => { state.session.phase = 'main'; save(); render(); scrollTo(0, 0); },
   submit: submitMain,
@@ -318,7 +318,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', async (e) => {
   const d = e.target.dataset, s = active();
   if (d.choice) { s.ans[d.choice] = +e.target.value; s.crossed[d.choice] = (s.crossed[d.choice] || []).filter((k) => k !== +e.target.value); save(); paint(); }
-  else if (d.reason) { SAT.setReason(state, d.reason, +e.target.value); save(); render(); }
+  else if (d.reason) { SAT.setReason(state, d.reason, +e.target.value); save(); paint(); }
   else if (d.bank) { bank[d.bank] = d.bank === 'count' ? +e.target.value : e.target.value; bank.rows = 20; render(); }
   else if (d.level) { bank.levels = e.target.checked ? [...bank.levels, d.level] : bank.levels.filter((l) => l !== d.level); bank.rows = 20; render(); }
   else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; save(); render(); }
