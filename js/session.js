@@ -251,23 +251,27 @@ function syncTimer() {
   }, 1000);
 }
 
-// Desmos lives outside #app so its graph survives re-renders.
-let desmos = null;
+// The calculator lives outside #app so its graph survives re-renders. Desmos if there is a key for it, otherwise the site's own.
+let calcReady = false;
 const calc = () => document.getElementById('calc');
 function closeCalc() { calc().hidden = true; document.body.classList.remove('with-calc'); }
 function toggleCalc() {
   if (!calc().hidden) return closeCalc();
+  if (document.body.classList.contains('menu')) toggleMenu(false);
   calc().hidden = false; document.body.classList.add('with-calc');
-  if (desmos) return;
-  const body = document.getElementById('calc-body'), key = state.settings.desmos;
-  const link = '<a class="btn" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Open Desmos in a new tab</a>';
-  const msg = (t) => { body.innerHTML = `<div class="calc-msg"><p>${t}</p>${link}</div>`; };
-  if (window.EMBED) return msg('The built-in calculator works on the hosted site, not in this preview.');
-  if (!key) return msg('Add your free Desmos key in Settings to use the calculator here.');
-  msg('Loading Desmos');
-  const sc = document.createElement('script');
-  sc.src = 'https://www.desmos.com/api/v1.12/calculator.js?apiKey=' + encodeURIComponent(key);
-  sc.onload = () => { try { body.innerHTML = ''; desmos = Desmos.GraphingCalculator(body, { border: false }); } catch { msg('Desmos did not start. Check the key in Settings.'); } };
-  sc.onerror = () => msg('Desmos did not load. Check your connection and the key in Settings.');
-  document.head.append(sc);
+  const body = document.getElementById('calc-body'), key = !window.EMBED && state.settings.desmos;
+  if (!calcReady) {
+    calcReady = true;
+    const own = (why = '') => { body.innerHTML = '<div></div>'; openCalcPanel(body.firstChild); document.getElementById('calc-note').textContent = why; };
+    if (!key) own();
+    else {
+      body.innerHTML = '<div class="calc-msg">Loading Desmos</div>';
+      const sc = document.createElement('script');
+      sc.src = 'https://www.desmos.com/api/v1.12/calculator.js?apiKey=' + encodeURIComponent(key);
+      sc.onload = () => { try { body.innerHTML = ''; Desmos.GraphingCalculator(body, { border: false }); } catch { own('Desmos did not start. Check the key in Settings.'); } };
+      sc.onerror = () => own('Desmos did not load, so this is the built-in one.');
+      document.head.append(sc);
+    }
+  }
+  if (matchMedia('(pointer: fine)').matches) body.querySelector('.ck input')?.focus();
 }

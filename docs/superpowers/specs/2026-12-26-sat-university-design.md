@@ -108,3 +108,14 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - Saves: the Desmos key never leaves the browser, not in backups and not in the account copy. Two devices that both
   moved on are merged. An unreadable save is kept, never overwritten.
 - Depth: carved models in Sculta, moon shadows, corner shading, and brick, block, slate and wood surfaces.
+
+## Trap Museum and calculator (26 Dec)
+
+- The error log page becomes a hall. Scroll moves the camera past six traps, one per miss reason. A plain list stays one tap away.
+- A fight asks up to five due questions. Hearts: half the questions, rounded up, at most three. Time is test pace and a quarter;
+  running out costs one heart once. A trap rests until the next day after a fight. An emptied trap turns gold.
+- Owned stones are weapons, once per fight each: Moss heals, Candle shows the idea, Frost stops the clock, Storm blocks a hit,
+  Glass breaks a wrong choice. They are not used up.
+- A win pays 3 rolls. A loss cracks the stone won last, repairable from the next day.
+- Fights are saved, so a reload resumes them. The question area stays as quiet as in class. No sounds.
+- Calculator: the site has its own, everywhere. The old one needed a Desmos key and opened behind Campus questions.

@@ -26,6 +26,20 @@ stones have their own unlock scene, and students, a whale, a fox and an owl move
 - `game/models/`: Sculta scripts for the 3D models. `python3 game/models/build.py <sculta cli>` rebuilds them.
 - `game/build.sh`: runs the tests and rebuilds `campus/`.
 
+## Trap Museum
+
+The error log, as a hall you scroll through. Six exhibits, one per reason for a miss, hold the questions missed for it.
+Pulling a handle starts a fight with up to five of them. Right twice in a row frees a question. A win pays three rolls,
+a loss cracks the stone won last. The plain list is at `#/errors/list`.
+
+- `js/core.js` (`SAT.trap` to `SAT.endFight`): the rules, with tests. `js/museum.js`: the page and the fight screen.
+- `game/src/museum.rs`: how each trap moves, and the walk. `game/src/museum_page.rs`: its canvas.
+- `HALL` in `game/src/shaders.rs`: the museum's materials, water, lamps and steam.
+
+## Calculator
+
+`js/calc.js` is a small graphing calculator that needs no key and works offline. With a Desmos key in Settings, Desmos takes its place.
+
 Not affiliated with College Board. SAT is a trademark of College Board.
 Look: adapted from github.com/OneUIProject/oneui-design (MIT, Copyright (c) 2022 Yanndroid & BlackMesa123):
 card corners, grouped lists, side menu, pill buttons and switches. No fonts, icons or images were copied.

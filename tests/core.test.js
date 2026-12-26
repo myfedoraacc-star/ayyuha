@@ -128,3 +128,41 @@ test('the question bank filters by topic, difficulty and progress', () => {
   assert.deepEqual(f({ show: 'done' }).map((q) => q.id).sort(), [a, b].sort()); assert.deepEqual(f({ show: 'missed' }).map((q) => q.id), [b]);
   assert.equal(f({ show: 'new' }).length, 632); assert.ok(!f({}).some((q) => q.id === c));
 });
+
+const trapped = (n, k = 2) => { const s = S.newState(); S.questions.filter((q) => q.type !== 'grid').slice(0, n).forEach((q) => { S.record(s, q.id, false, '2026-12-28'); S.setReason(s, q.id, k); }); return s; };
+const reply = (s, ok, day) => { const f = s.museum.fight, q = S.byId[f.ids[f.pos]]; f.ans[q.id] = ok ? q.answer : (q.answer + 1) % 4; return S.fightAnswer(s, day); };
+test('museum: a fight is won by outlasting it, and two wins empty the exhibit', () => {
+  const s = trapped(3);
+  assert.equal(S.trap(s, 2, '2026-12-28').status, 'ready'); assert.equal(S.trap(s, 1, '2026-12-28').status, 'empty');
+  for (const d of ['2026-12-29', '2026-12-30']) {
+    const f = S.startFight(s, 2, d); assert.equal(f.hearts, 2);
+    for (;;) { assert.equal(reply(s, true, d), 'hit'); if (S.fightOver(f)) break; S.fightNext(f); }
+    assert.equal(S.endFight(s, d), 'won'); assert.equal(s.museum.fight, null); assert.equal(S.startFight(s, 2, d), null);
+  }
+  assert.equal(S.trap(s, 2, '2026-12-30').status, 'gold'); assert.equal(s.museum.won, 2);
+  S.record(s, S.questions[0].id, false, '2026-12-31'); assert.deepEqual(S.loose(s), [S.questions[0].id]);
+  S.setReason(s, S.questions[0].id, 2); assert.equal(S.trap(s, 2, '2026-12-31').status, 'ready');
+});
+test('museum: wrong answers cost hearts, keep the reason, and lose the fight', () => {
+  const s = trapped(3), f = S.startFight(s, 2, '2026-12-29'), id = f.ids[0];
+  assert.equal(reply(s, false, '2026-12-29'), 'hurt'); assert.equal(s.misses[id].reason, S.REASONS[2]); assert.equal(S.fightOver(f), '');
+  S.fightNext(f); assert.equal(S.fightLate(f), 'hurt'); assert.equal(S.fightOver(f), 'lost');
+  assert.equal(S.endFight(s, '2026-12-29'), 'lost'); assert.equal(S.trap(s, 2, '2026-12-29').status, 'rest'); assert.equal(S.trap(s, 2, '2026-12-30').status, 'ready');
+});
+test('museum: each stone works once', () => {
+  const s = trapped(5), f = S.startFight(s, 2, '2026-12-29'), id = f.ids[0], q = S.byId[id];
+  assert.ok(!S.fightPower(f, 'Moss'), 'nothing to heal');
+  assert.ok(S.fightPower(f, 'Storm')); assert.equal(S.fightLate(f), 'blocked'); assert.equal(f.hearts, 3); assert.ok(!S.fightPower(f, 'Storm'));
+  assert.ok(!S.fightPower(f, 'Frost'), 'the clock has already run out');
+  assert.ok(S.fightPower(f, 'Glass')); assert.equal(f.crossed[id].length, 1); assert.notEqual(f.crossed[id][0], q.answer);
+  reply(s, false, '2026-12-29'); assert.ok(!S.fightPower(f, 'Moss'), 'not after answering'); S.fightNext(f);
+  assert.ok(S.fightPower(f, 'Moss')); assert.equal(f.hearts, 3);
+});
+test('museum: old saves, reloads and merges keep it', () => {
+  const s = trapped(2, 4), day = '2026-12-29';
+  const old = JSON.parse(S.portable(s)); delete old.museum; assert.equal(S.clean(old).museum.seen[4], true); assert.equal(old.museum.fight, null);
+  S.startFight(s, 4, day); reply(s, true, day);
+  const back = S.clean(JSON.parse(S.portable(s))); assert.equal(back.museum.fight.right, 1);
+  assert.equal(S.merge(S.newState(), back).museum.seen[4], true);
+  back.museum.fight.ids.push('gone'); assert.equal(S.clean(back).museum.fight, null);
+});

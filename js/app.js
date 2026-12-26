@@ -81,7 +81,7 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Error log', 'alert'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
+const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // A side menu and one page. The page's heading becomes the large title, except on Today, where the class name is the headline.
 const shell = (body, at) => {
@@ -89,7 +89,7 @@ const shell = (body, at) => {
   if (head) body = body.replace(head[0], '');
   const left = SAT.daysBetween(today(), SAT.TEST_DAY), late = SAT.behind(state, today());
   return `<a class="skip" href="#main" data-act="skip">Skip to content</a><div class="shell"><div class="drawer" id="drawer"><div class="drawer-in"><a class="brand" href="#/"><i aria-hidden="true">A</i>Ayyuha</a>
-    <nav aria-label="Main">${NAV.map((n) => (n ? `<a href="${n[0]}" ${n[0] === at ? 'aria-current="page"' : ''}>${icon(n[2])}${n[1]}</a>` : '<hr>')).join('')}</nav>
+    <nav aria-label="Main">${NAV.map((n) => (n ? `<a href="${n[0]}" ${n[0] === at ? 'aria-current="page"' : ''}>${icon(n[2])}${n[1]}</a>` : '<hr>')).join('')}<button data-act="calc">${icon('calc')}Calculator</button></nav>
     <p class="drawer-foot"><span id="clock">${clockText()}</span><span>${state.done.length} of ${SAT.plan.length} classes done</span><span>${late ? `${plural(late, 'class', 'classes')} behind the timetable` : 'On schedule'}</span></p></div></div>
   <div class="scrim" data-act="menu"></div>
   <div class="main"><header class="bar"><button class="menu-btn" id="menu-btn" data-act="menu" aria-label="Menu" aria-controls="drawer" aria-expanded="false">${icon('menu')}</button>${head ? `<h1>${head[1]}</h1>` : '<div class="title">Today</div>'}${left > 0 ? `<p class="days-left">${plural(left, 'day')}<span> to the SAT</span></p>` : ''}</header>
@@ -214,12 +214,12 @@ function bankView() {
     : `<p>${bank.show === 'missed' ? 'You have no missed questions here.' : 'Try another difficulty, or show every question.'}</p>`}`, '#/bank');
 }
 
-function errorsView() {
+function errorListView() {
   const list = Object.entries(state.misses).filter(([id]) => SAT.byId[id]).sort((a, b) => b[1].date.localeCompare(a[1].date));
   const count = {};
   [...list.map(([, m]) => m.reason), ...state.outside.map((m) => m.reason)].filter(Boolean).forEach((r) => { count[r] = (count[r] || 0) + 1; });
   const why = Object.entries(count).sort((a, b) => b[1] - a[1]);
-  return shell(`<h1>Error log</h1>${!list.length && !state.outside.length ? '<p class="lead">No misses yet. Every question you miss lands here, returns in later warm-ups, and leaves after two correct answers in a row.</p>' : ''}
+  return shell(`<h1>Error log</h1><p><a href="#/errors">Back to the Trap museum</a></p>${!list.length && !state.outside.length ? '<p class="lead">No misses yet. Every question you miss lands here, returns in later warm-ups, and leaves after two correct answers in a row.</p>' : ''}
     ${why.length ? `<h2>Why you miss</h2><table class="data"><thead><tr><th>Reason</th><th>Misses</th></tr></thead><tbody>${why.map(([r, n]) => `<tr><th scope="row">${esc(r)}</th><td>${n}</td></tr>`).join('')}</tbody></table>` : ''}
     ${list.length ? `<h2>From this site</h2><div class="actions"><button class="btn primary" data-act="mistakes" data-unit="">Practice ${plural(Math.min(12, list.length), 'missed question')}</button></div><ul class="log">${list.map(([id, m]) => `<li><div><strong>${esc(SAT.units[SAT.byId[id].skill].name)}</strong><p>${preview(SAT.byId[id])}</p></div><span class="info">${esc(m.reason || 'No reason yet')}<br>${shortDate(m.date)}</span></li>`).join('')}</ul>` : ''}
     ${state.outside.length ? `<h2>From practice tests</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
@@ -241,7 +241,7 @@ function settingsView() {
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
     <fieldset class="days switches"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
     <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
-    ${window.EMBED ? '<p class="muted">The built-in calculator and backup files work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" type="password" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
+    ${window.EMBED ? '<p class="muted">Desmos and backup files work on the hosted site. The built-in calculator works everywhere.</p>' : `<section><h2>Desmos calculator</h2><p>The site has its own graphing calculator. To use Desmos in its place, as on the real test, get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" type="password" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
     <section><h2>Backup</h2><p>Your progress saves in this browser by itself. Download a copy each week, or to move to another device. Your Desmos key is never in it.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
     <section><h2>Credits</h2><p>Look adapted from <a href="https://github.com/OneUIProject/oneui-design" target="_blank" rel="noopener">oneui-design</a> by Yanndroid and BlackMesa123, MIT licence.</p><p>Rain recording by <a href="https://freesound.org/people/alex36917/sounds/524605/" target="_blank" rel="noopener">alex36917</a>, edited by Porrumentzio for <a href="https://github.com/rafaelmardojai/blanket" target="_blank" rel="noopener">Blanket</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a>. Shortened and looped here.</p></section>
     ${state.flagged.length ? `<section><h2>Reported questions</h2><p>These are left out of your classes, the question bank and Campus. Send the IDs to Claude to get them fixed.</p><ul class="log">${state.flagged.map((id) => `<li><code>${esc(id)}</code><button class="link" data-act="flag" data-id="${esc(id)}">Put back</button></li>`).join('')}</ul></section>` : ''}`, '#/settings');
@@ -254,22 +254,22 @@ function render() {
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
   paintHighlights();
   typeset(app);
   panes.forEach(([id, y]) => { const el = document.getElementById(id); if (el) el.scrollTop = y; });
   if (keep && key === lastView) document.getElementById(keep)?.focus({ preventScroll: true });
-  if (p[0] !== 'class') closeCalc();
   lastView = key;
-  if (p[0] !== 'campus') closeDeal();
-  mountGame();
+  // A fight belongs to the museum, a stone's question to Campus. A save from another device can replace the fight.
+  if (fighting() && !deal.over && deal !== state.museum.fight) { if (state.museum.fight) { deal = state.museum.fight; drawDeal(); } else closeDeal(); }
+  if (route() !== (fighting() ? '#/errors' : '#/campus')) closeDeal();
+  mountGame(); mountMuseum();
   syncTimer();
 }
 
 const ACTIONS = {
-  ...DEAL,
-  'test-rolls': () => game?.give(20),
+  ...DEAL, ...FIGHT,
   menu: () => toggleMenu(),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
@@ -318,7 +318,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', async (e) => {
   const d = e.target.dataset, s = active();
   if (d.choice) { s.ans[d.choice] = +e.target.value; s.crossed[d.choice] = (s.crossed[d.choice] || []).filter((k) => k !== +e.target.value); save(); paint(); }
-  else if (d.reason) { if (state.misses[d.reason]) state.misses[d.reason].reason = SAT.REASONS[+e.target.value]; save(); render(); }
+  else if (d.reason) { SAT.setReason(state, d.reason, +e.target.value); save(); render(); }
   else if (d.bank) { bank[d.bank] = d.bank === 'count' ? +e.target.value : e.target.value; bank.rows = 20; render(); }
   else if (d.level) { bank.levels = e.target.checked ? [...bank.levels, d.level] : bank.levels.filter((l) => l !== d.level); bank.rows = 20; render(); }
   else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; save(); render(); }
@@ -359,7 +359,7 @@ function pickTopic() {
   const [page, topic] = route().slice(2).split('/');
   if (page === 'bank' && (SAT.units[topic] || SAT.courses[topic])) Object.assign(bank, { topic, levels: [], show: 'all', rows: 20 });
 }
-function routeChanged() { document.body.classList.remove('menu'); pickTopic(); if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }
+function routeChanged() { closeCalc(); document.body.classList.remove('menu'); pickTopic(); if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }
 addEventListener('hashchange', () => { if (!window.EMBED) routeChanged(); });
 document.addEventListener('selectionchange', showHlButton);
 // Keep the selection when the button is pressed.

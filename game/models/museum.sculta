@@ -1,0 +1,70 @@
+# Trap Museum. Parts named hall_* never move. qNN_* are joined into moving part NN, origin where it turns,
+# plinth top at 0. _kN surface: 1 wall blocks, 6 marble, 7 brass, 8 wood, 9 cloth and leather, 10 steel, 11 enamel, 12 paper. _g0 glows.
+def marble(m) = m | mat("marble_k6", color=(0.72,0.71,0.68))
+def brass(m) = m | mat("brass_k7", color=(0.95,0.66,0.22))
+def iron(m) = m | mat("iron_k10", color=(0.10,0.11,0.13))
+def steel(m) = m | mat("steel_k10", color=(0.62,0.66,0.72))
+def wood(m) = m | mat("wood_k8", color=(0.34,0.17,0.09))
+def yel(m) = m | mat("enamel_k11", color=(1.0,0.74,0.08))
+_X = [-7.5,-4.5,-1.5,1.5,4.5,7.5]
+_C = [-9,-6,-3,0,3,6,9]
+_arch = union([box(2.2,1.0,1.9,at=(0,0,0.95)), cyl(1.1,1.0,segs=28,axis=y) | move(0,0,1.9)])
+hall_wall = box(19.4,0.7,4.0,at=(0,2.35,2.0)) | cut(_arch, at=[(x,1.75,0.4) for x in _X]) | mat("wall_k1", color=(0.10,0.24,0.27))
+hall_wings = union([box(16,0.5,4.6,at=(-17.6,2.4,2.3)), box(16,0.5,4.6,at=(17.6,2.4,2.3)), box(48,0.5,3.0,at=(0,2.9,5.4))]) | mat("wall_k1", color=(0.08,0.17,0.20))
+_glow = union([box(2.16,0.03,1.9,at=(0,0,0.95)), cyl(1.08,0.03,segs=28,axis=y) | move(0,0,1.9)])
+inst(_glow | mat("niche_g0", color=(0.30,0.19,0.08)), at=[(x,2.22,0.4) for x in _X], name="hall_niches")
+_trim = union([pipe(1.24,1.1,0.16) | rot(90,0,0) | cut(box(4,2,2,at=(0,0,-1))) | move(0,0,1.9), box(0.14,0.16,1.9,at=(-1.17,0,0.95)), box(0.14,0.16,1.9,at=(1.17,0,0.95)), box(0.34,0.24,0.42,at=(0,-0.02,3.12))])
+inst(brass(_trim), at=[(x,1.98,0.4) for x in _X], name="hall_arches")
+_col = union([box(0.62,0.5,0.4,z0=0), cyl(0.21,3.0,segs=20,at=(0,0,1.9)), box(0.6,0.5,0.24,z0=3.36), torus(0.23,0.05,segs=20,rings=6) | move(0,0,0.46), torus(0.23,0.05,segs=20,rings=6) | move(0,0,3.3)])
+inst(marble(_col), at=[(x,1.86,0) for x in _C], name="hall_cols")
+hall_cornice = marble(union([box(19.7,1.05,0.24,at=(0,2.2,3.8)), box(20.0,1.3,0.2,at=(0,2.1,4.02))]))
+hall_sign = text3d("TRAP MUSEUM", height=0.85, depth=0.2) | rot(90,0,0) | align(x,center,0) | align(z,min,4.1) | align(y,center,1.75) | mat("sign_g0", color=(1.0,0.62,0.10))
+# practical lights: a lantern on every column
+_lan0 = union([box(0.06,0.34,0.06,at=(0,-0.16,0.3)), cone(0.16,0.03,0.16,segs=6) | move(0,-0.34,0.24), cyl(0.13,0.04,segs=6,at=(0,-0.34,-0.16))] + [box(0.02,0.02,0.3,at=(0.11*cos(pi*k/3),-0.34+0.11*sin(pi*k/3),0)) for k in range(6)])
+inst(iron(_lan0), at=[(x,1.64,2.55) for x in _C], name="hall_lanterns")
+_lan1 = icosphere(0.085,subdiv=1)
+inst(_lan1 | mat("flame_g0", color=(1.0,0.58,0.20)), at=[(x,1.30,2.55) for x in _C], name="hall_flames")
+# plinths
+_pl = union([box(1.7,1.4,0.2,z0=0), box(1.5,1.2,0.82,z0=0.18) | bevel(vertical,0.05), box(1.72,1.42,0.14,z0=0.98)])
+inst(marble(_pl), at=[(x,0,0) for x in _X], name="hall_plinths")
+inst(brass(box(0.95,0.05,0.34)), at=[(x-0.14,-0.62,0.6) for x in _X], name="hall_plates")
+inst(iron(union([box(0.2,0.44,0.5), cyl(0.2,0.24,segs=16,axis=x)])), at=[(x+0.86,-0.36,0.72) for x in _X], name="hall_boxes")
+# pool rim and rope
+hall_rim = marble(union([box(20.4,0.24,0.2,at=(0,-1.72,0.1)), box(20.4,0.24,0.2,at=(0,-3.12,0.1)), box(0.24,1.64,0.2,at=(-10.2,-2.42,0.1)), box(0.24,1.64,0.2,at=(10.2,-2.42,0.1))]))
+_post = union([cyl(0.035,0.8,segs=8,at=(0,0,0.4)), sphere(0.065,segs=10,rings=7,at=(0,0,0.84)), cyl(0.13,0.04,segs=14,at=(0,0,0.02))])
+inst(brass(_post), at=[(x,-1.3,0) for x in _C], name="hall_posts")
+hall_rope = union([tube([(-9+3*i,-1.3,0.74),(-8.25+3*i,-1.3,0.6),(-7.5+3*i,-1.3,0.55),(-6.75+3*i,-1.3,0.6),(-6+3*i,-1.3,0.74)],r=0.035) for i in range(6)]) | mat("rope_k9", color=(0.45,0.05,0.07))
+# 00 handle
+q00_a = brass(union([cyl(0.04,1.0,segs=10,at=(0,0,0.5)), cyl(0.07,0.08,segs=12,at=(0,0,0.95))]))
+q00_b = sphere(0.14,segs=18,rings=12,at=(0,0,1.06)) | mat("knob_k11", color=(0.80,0.05,0.04))
+# 01 right half of the book, folds along Y at x=0. 02 lock on its chain
+q01_a = box(0.84,1.2,0.09,at=(0.42,0,0)) | mat("leather_k9", color=(0.36,0.10,0.06))
+q01_b = box(0.76,1.06,0.16,at=(0.39,0,0.12)) | mat("paper_k12", color=(0.92,0.86,0.70))
+q01_c = union([cone(0.06,0.0,0.24,segs=5) | rot(0,20,0) | move(0.72,-0.42+0.21*i,0.28) for i in range(5)]) | mat("teeth_k12", color=(0.95,0.92,0.84))
+_ln = torus(0.085,0.027,segs=12,rings=6) | scale(1.35,1,1)
+q02_a = iron(union([_ln | rot(90*(i%2),0,0) | move(-0.7+0.2*i,0,0) for i in range(8)]))
+q02_b = brass(union([box(0.36,0.16,0.32,at=(0,0,-0.12)), torus(0.12,0.036,segs=16,rings=7) | rot(90,0,0) | move(0,0,0.06)]))
+# 03 lens frame, 04 its glass
+q03_a = brass(torus(0.65,0.1,segs=36,rings=10) | rot(90,0,0) | move(0,0,1.2))
+q03_b = wood(tube([(0,0,0.55),(0.1,0.02,0.38),(-0.15,0.02,0.24),(0.18,0,0.1),(0,0,-0.04)],r=0.1))
+q03_c = iron(union([torus(0.17,0.05,segs=18,rings=7) | rot(90,0,0) | cut(box(0.3,0.3,0.3,at=(-0.16,0,-0.14))) | move(0,0,1.36), cyl(0.05,0.2,segs=8,at=(0.0,0,1.12)), sphere(0.065,segs=10,rings=7,at=(0,0,0.92))]))
+q04_a = sphere(0.62,segs=26,rings=14) | scale(1,0.22,1) | move(0,0,1.2) | mat("w", color=(1,1,1))
+# 05 jaw base and bait, 06 one jaw, hinge at 0 along X
+q05_a = iron(union([pipe(0.8,0.67,0.1,) | move(0,0,0.07), box(1.95,0.15,0.09,at=(0,0,0.06)), box(0.28,0.28,0.22,at=(-0.86,0,0.1)), box(0.28,0.28,0.22,at=(0.86,0,0.1))]))
+q05_b = yel(box(0.6,0.6,0.15) | bevel(vertical,0.12,segs=3) | rot(24,0,0) | move(0,0,0.36))
+q05_c = iron(text3d("B", height=0.36, depth=0.06) | align(x,center,0) | align(y,center,0) | move(0,0,0.08) | rot(24,0,0) | move(0,0,0.36))
+q06_a = steel(union([torus(0.78,0.065,segs=36,rings=8) | cut(box(4,2,1,at=(0,-1.0,0)))] + [cone(0.095,0.0,0.4,segs=5) | move(0,0,0.2) | move(0.78*cos(pi*k/8),0.78*sin(pi*k/8),0) for k in range(1,8)]))
+# 07 banana, 08 star
+_leaf = tube([(0,0.03,0.6),(0,0.26,0.52),(0,0.5,0.26),(0,0.78,0.1)],r=0.11) | scale(1.5,1,1)
+q07_a = yel(union([_leaf | rot(0,0,a) for a in [20,95,165,240,310]] + [sphere(0.21,segs=14,rings=9,at=(0,0,0.6))]))
+q07_b = wood(union([cyl(0.07,0.34,segs=8,at=(0,0,0.86)) | rot(0,10,0), cyl(0.09,0.06,segs=8,at=(0.18,0,1.02)) | rot(0,4,0)]))
+q08_a = extrude2d([(0.18*(1 if i%2==0 else 0.45)*sin(pi*i/5),0.18*(1 if i%2==0 else 0.45)*cos(pi*i/5)) for i in range(10)], -0.03, 0.03, plane="xz") | mat("star_g0", color=(1.0,0.70,0.12))
+# 09 hourglass frame, 10 glass, 11 sand. Centre at 0
+q09_a = wood(union([cyl(0.65,0.13,segs=26,at=(0,0,0.85)), cyl(0.65,0.13,segs=26,at=(0,0,-0.85))]))
+q09_b = brass(union([cyl(0.05,1.6,segs=8,at=(0.55*cos(pi*k/2+0.78),0.55*sin(pi*k/2+0.78),0)) for k in range(4)] + [torus(0.65,0.035,segs=26,rings=5) | move(0,0,0.85), torus(0.65,0.035,segs=26,rings=5) | move(0,0,-0.85)]))
+q10_a = revolve([(0,-0.78),(0.44,-0.78),(0.47,-0.47),(0.26,-0.16),(0.07,0),(0.26,0.16),(0.47,0.47),(0.44,0.78),(0,0.78)], segs=26) | mat("w", color=(1,1,1))
+q11_a = union([cone(0.42,0.06,0.45,segs=20) | move(0,0,-0.53), cyl(0.022,0.66,segs=6,at=(0,0,-0.12)), cone(0.03,0.3,0.24,segs=20) | move(0,0,0.18)]) | mat("sand_g0", color=(0.75,0.42,0.07))
+# 12 die, centre at 0
+_dc = cyl(0.11,0.05,segs=14)
+q12_a = box(1.17,1.17,1.17) | bevel(all,0.13,segs=3) | mat("bone_k12", color=(0.90,0.88,0.82))
+q12_b = iron(union([_dc | move(x,y,0.585) for (x,y) in [(0,0),(-0.31,-0.31),(0.31,0.31),(-0.31,0.31),(0.31,-0.31)]] + [_dc | rot(90,0,0) | move(x,-0.585,z) for (x,z) in [(-0.31,0.31),(0.31,-0.31),(0,0)]] + [_dc | rot(0,90,0) | move(0.585,0,0)] + [_dc | rot(0,90,0) | move(-0.585,y,z) for (y,z) in [(-0.31,-0.31),(-0.31,0),(-0.31,0.31),(0.31,-0.31),(0.31,0),(0.31,0.31)]] + [_dc | rot(90,0,0) | move(x,0.585,z) for (x,z) in [(-0.31,-0.31),(0.31,0.31),(-0.31,0.31),(0.31,-0.31)]]))

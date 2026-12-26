@@ -5,6 +5,7 @@ let game = null, gameLoading = null, deal = null;   // deal: the open card, shap
 const dealBox = document.getElementById('deal');
 const dealOpen = () => !dealBox.hidden;
 const active = () => deal || state.session;
+const fighting = () => deal?.phase === 'fight';
 const paint = () => (deal ? drawDeal() : render());
 const dayNumber = () => SAT.daysBetween(SAT.START, today()) + 1000;
 const LEVELS = ['Easy', 'Medium', 'Hard', 'Expert'], SEALED = 0, CRACKED = 1, SOLVED = 2;
@@ -53,14 +54,15 @@ async function loadGame() {
   game.set_muted(!!state.settings.mute);
   const makers = [0, 1, 2].map((l) => game.makers(l)), names = stones();
 }
+const gameReady = () => (gameLoading ||= loadGame().catch((e) => { gameLoading = null; game = null; throw e; }));
 async function mountGame() {
   const slot = document.getElementById('game-slot');
   if (!slot) return;
   slot.append(gameHost);
   if (!game) {
     gameHost.innerHTML = '<p class="g-load">Loading your campus</p>';
-    try { await (gameLoading = gameLoading || loadGame()); }
-    catch (e) { console.warn(e); gameLoading = null; game = null; gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
+    try { await gameReady(); }
+    catch (e) { console.warn(e); gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
   }
   game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join(), dayNumber());
   if (gameHost.isConnected && !dealOpen()) game.resume();
@@ -90,6 +92,7 @@ function openCard(k) {
 const gem = (color) => `<i class="gem" style="--c:${color}"></i>`;
 
 function drawDeal() {
+  if (fighting()) return drawFight();
   const s = deal, id = s.ids[0], q = SAT.byId[id], all = stones(), st = all[s.stone], shown = s.checked[id];
   const keep = document.activeElement?.id, tops = ['pane-a', 'pane-b'].map((p) => document.getElementById(p)?.scrollTop || 0);
   const next = nextOpen(s.k), up = all[s.stone + 1];
@@ -128,7 +131,7 @@ const DEAL = {
   'test-rolls': () => game?.give(20), tour: () => game?.tour(),
   'deal-open': (e, d) => openCard(+d.k), 'deal-next': (e, d) => openCard(+d.k), 'deal-bag': () => openBag(),
   // Leaving after an answer still plays its result on the campus.
-  'deal-close': () => closeDeal(deal && deal.right !== null ? (deal.right ? 1 : 2) : 0),
+  'deal-close': () => (fighting() ? leaveFight() : closeDeal(deal && deal.right !== null ? (deal.right ? 1 : 2) : 0)),
   'deal-done': () => closeDeal(deal.right ? 1 : 2),
   'deal-check': () => {
     const s = deal, id = s.ids[0];

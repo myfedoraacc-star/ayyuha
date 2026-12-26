@@ -168,6 +168,14 @@ impl Game {
         }
         true
     }
+    /// The stone won last goes back to its question, to be repaired on a later day.
+    pub fn crack(&mut self, day: u32) -> Option<usize> {
+        let counts = self.counts;
+        let c = self.cards.iter_mut().rev().find(|c| c.state == State::Solved && counts[c.stone] > 0)?;
+        c.state = State::Cracked; c.day = day; c.risked = false;
+        self.counts[c.stone] -= 1;
+        Some(c.stone)
+    }
     /// Right after a win: stake the stone on a harder question for the next one up.
     pub fn risk(&mut self, k: usize, ask: impl FnOnce(usize) -> String) -> bool {
         let Some(c) = self.cards.get_mut(k) else { return false };
@@ -344,6 +352,18 @@ mod tests {
         assert_eq!((lost.cards[k].stone, lost.counts[1]), (0, 0));
         lost.answer(k, true, 2);
         assert_eq!(lost.counts[0], 1);
+    }
+
+    #[test]
+    fn a_lost_fight_cracks_one_stone_and_a_later_answer_repairs_it() {
+        let mut g = Game::default();
+        assert_eq!(g.crack(5), None, "nothing to lose");
+        for u in [0.9999, 0.30] { let k = g.roll(u, q).unwrap(); g.answer(k, true, 1); }
+        let (last, before) = (g.cards[1].stone, g.counts);
+        assert_eq!(g.crack(5), Some(last));
+        assert_eq!(g.counts[last], before[last] - 1);
+        assert!(!g.open(1, 5) && g.answer(1, true, 6));
+        assert_eq!(g.counts, before);
     }
 
     #[test]

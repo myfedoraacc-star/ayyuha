@@ -25,6 +25,7 @@ SAT.newState = () => ({
   flagged: [],
   session: null,
   log: [],       // history: {t: time in ms, what, note}, newest last
+  museum: { seen: {}, rest: {}, fight: null, won: 0, lost: 0 },   // seen, rest: by exhibit number, see below
   at: 0,         // when this copy was last saved
 });
 
@@ -127,6 +128,66 @@ SAT.record = (state, qid, right, today) => {
   else if (m && ++m.streak >= 2) delete state.misses[qid];
 };
 
+// The Trap Museum: one exhibit per reason, holding the questions missed for it. A fight asks up to five of them.
+SAT.setReason = (state, qid, k) => {
+  if (!state.misses[qid]) return;
+  state.misses[qid].reason = SAT.REASONS[k]; state.museum.seen[k] = true;
+};
+const caught = (state, reason) => SAT.usable(state).map((q) => q.id).filter((id) => state.misses[id] && state.misses[id].reason === reason)
+  .sort((a, b) => state.misses[a].date.localeCompare(state.misses[b].date));
+SAT.loose = (state) => caught(state, '');   // missed, and nobody has said why yet
+SAT.trap = (state, k, today) => {
+  const ids = caught(state, SAT.REASONS[k]);
+  // A question answered right today waits a day, so that two right answers in a row mean something.
+  const due = ids.filter((id) => !(state.answers[id]?.right && state.answers[id].date === today));
+  const status = !ids.length ? (state.museum.seen[k] ? 'gold' : 'empty') : state.museum.rest[k] === today || !due.length ? 'rest' : 'ready';
+  return { ids, due, status };
+};
+SAT.fightSeconds = (id) => (SAT.isMath(SAT.byId[id]) ? 120 : 90);   // test pace and a quarter
+SAT.startFight = (state, k, today) => {
+  const { due, status } = SAT.trap(state, k, today);
+  if (status !== 'ready') return null;
+  const ids = due.slice(0, 5), hearts = Math.min(3, Math.ceil(ids.length / 2));
+  return (state.museum.fight = { phase: 'fight', k, ids, pos: 0, hearts, max: hearts, left: SAT.fightSeconds(ids[0]), late: false, shield: false, used: {}, ans: {}, checked: {}, crossed: {}, hl: {}, right: 0, freed: 0 });
+};
+const hurt = (f) => { if (f.shield) { f.shield = false; return 'blocked'; } f.hearts--; return 'hurt'; };
+// Returns 'hit', 'hurt' or 'blocked'.
+SAT.fightAnswer = (state, today) => {
+  const f = state.museum.fight, id = f.ids[f.pos], right = SAT.isRight(SAT.byId[id], f.ans[id]), reason = SAT.REASONS[f.k];
+  SAT.record(state, id, right, today);
+  f.checked[id] = true;
+  if (right) { f.right++; if (!state.misses[id]) f.freed++; return 'hit'; }
+  state.misses[id].reason = reason;   // still the same trap
+  return hurt(f);
+};
+// The clock ran out: it costs a heart once, and the question can still be answered.
+SAT.fightLate = (f) => { f.late = true; return hurt(f); };
+SAT.fightOver = (f) => (f.hearts <= 0 ? 'lost' : f.pos === f.ids.length - 1 && f.checked[f.ids[f.pos]] ? 'won' : '');
+SAT.fightNext = (f) => { f.pos++; f.late = false; f.left = SAT.fightSeconds(f.ids[f.pos]); };
+// What a stone does, once per fight, if you own it. Returns false when it would do nothing.
+SAT.POWERS = { Moss: 'Heal one heart', Candle: 'Show the idea behind this question', Frost: 'Stop the clock', Storm: 'Block the next hit', Glass: 'Break one wrong choice' };
+SAT.fightPower = (f, name) => {
+  const id = f.ids[f.pos], q = SAT.byId[id];
+  if (f.used[name] !== undefined || f.checked[id]) return false;
+  if (name === 'Moss') { if (f.hearts >= f.max) return false; f.hearts++; }
+  else if (name === 'Storm') f.shield = true;
+  else if (name === 'Frost') { if (f.late) return false; }
+  else if (name === 'Glass') {
+    if (q.type === 'grid') return false;
+    const out = f.crossed[id] || [], k = q.choices.findIndex((_, i) => i !== q.answer && !out.includes(i));
+    if (k < 0) return false;
+    f.crossed[id] = [...out, k];
+    if (String(f.ans[id]) === String(k)) delete f.ans[id];
+  }
+  f.used[name] = f.pos;   // Candle and Frost last for the question they were used on
+  return true;
+};
+SAT.endFight = (state, today) => {
+  const m = state.museum, f = m.fight, how = SAT.fightOver(f);
+  m[how]++; m.rest[f.k] = today; m.fight = null;
+  return how;
+};
+
 // Highlights are [start, end] character ranges in a passage; touching ones merge.
 SAT.addRange = (list, a, b) => {
   const out = [];
@@ -188,6 +249,7 @@ SAT.merge = (base, other) => {
   m.outside = union('outside', JSON.stringify); m.flagged = union('flagged', JSON.stringify);
   m.settings = { ...base.settings, drive: { ...other.settings.drive, ...base.settings.drive } };
   m.game = base.game || other.game;
+  m.museum = { ...base.museum, seen: { ...other.museum.seen, ...base.museum.seen } };
   const s = other.session;
   if (!m.session && s && !(s.i !== null && m.done.some((d) => d.i === s.i))) m.session = s;
   return m;
@@ -204,6 +266,10 @@ SAT.clean = (s) => {
     s.log = [];
     for (const d of s.done) if (SAT.plan[d.i]) SAT.addLog(s, `Class ${d.i + 1}: ${SAT.className(SAT.plan[d.i])}`, SAT.score(d), new Date(d.date + 'T12:00').getTime());
   }
+  const m = { ...SAT.newState().museum, ...s.museum };
+  if (!s.museum) for (const { reason } of Object.values(s.misses)) if (reason) m.seen[SAT.REASONS.indexOf(reason)] = true;
+  if (m.fight && !m.fight.ids.every((id) => SAT.byId[id] && (s.misses[id] || m.fight.checked[id]))) m.fight = null;
+  s.museum = m;
   if (s.session?.type === 'official') s.session = null;   // classes on another site are gone
   if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;

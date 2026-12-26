@@ -54,7 +54,26 @@ let wasm_bindgen = (function(exports) {
             return v1;
         }
         /**
-         * For trying the game out in the preview.
+         * How many of each stone you own.
+         * @returns {Uint32Array}
+         */
+        counts() {
+            const ret = wasm.campus_counts(this.__wbg_ptr);
+            var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+            return v1;
+        }
+        /**
+         * A lost fight cracks the stone won last. Returns its index, or -1 with nothing to lose.
+         * @param {number} day
+         * @returns {number}
+         */
+        crack(day) {
+            const ret = wasm.campus_crack(this.__wbg_ptr, day);
+            return ret;
+        }
+        /**
+         * Rolls for a won fight, and for trying the game out in the preview.
          * @param {number} n
          */
         give(n) {
@@ -184,6 +203,70 @@ let wasm_bindgen = (function(exports) {
     }
     if (Symbol.dispose) Campus.prototype[Symbol.dispose] = Campus.prototype.free;
     exports.Campus = Campus;
+
+    class Museum {
+        __destroy_into_raw() {
+            const ptr = this.__wbg_ptr;
+            this.__wbg_ptr = 0;
+            MuseumFinalization.unregister(this);
+            return ptr;
+        }
+        free() {
+            const ptr = this.__destroy_into_raw();
+            wasm.__wbg_museum_free(ptr, 0);
+        }
+        beaten() {
+            wasm.museum_beaten(this.__wbg_ptr);
+        }
+        /**
+         * @param {number | null} [k]
+         */
+        fight(k) {
+            wasm.museum_fight(this.__wbg_ptr, isLikeNone(k) ? Number.MAX_SAFE_INTEGER : (k) >>> 0);
+        }
+        /**
+         * @param {number} stone
+         */
+        hit(stone) {
+            wasm.museum_hit(this.__wbg_ptr, stone);
+        }
+        /**
+         * @param {HTMLElement} host
+         */
+        constructor(host) {
+            const ret = wasm.museum_new(host);
+            if (ret[2]) {
+                throw takeFromExternrefTable0(ret[1]);
+            }
+            this.__wbg_ptr = ret[0];
+            MuseumFinalization.register(this, this.__wbg_ptr, this);
+            return this;
+        }
+        /**
+         * 0 the doors, 1 to 6 the traps, 7 the far end.
+         * @param {number} p
+         */
+        scroll(p) {
+            wasm.museum_scroll(this.__wbg_ptr, p);
+        }
+        /**
+         * Exhibit `k`: does it hold mistakes, and was it ever emptied.
+         * @param {number} k
+         * @param {boolean} full
+         * @param {boolean} gold
+         */
+        set(k, full, gold) {
+            wasm.museum_set(this.__wbg_ptr, k, full, gold);
+        }
+        start() {
+            wasm.museum_start(this.__wbg_ptr);
+        }
+        strike() {
+            wasm.museum_strike(this.__wbg_ptr);
+        }
+    }
+    if (Symbol.dispose) Museum.prototype[Symbol.dispose] = Museum.prototype.free;
+    exports.Museum = Museum;
     function __wbg_get_imports() {
         const import0 = {
             __proto__: null,
@@ -350,6 +433,9 @@ let wasm_bindgen = (function(exports) {
             __wbg_document_57ebcbd4f26217d1: function(arg0) {
                 const ret = arg0.document;
                 return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+            },
+            __wbg_drawArraysInstanced_2eb432f6670e06cf: function(arg0, arg1, arg2, arg3, arg4) {
+                arg0.drawArraysInstanced(arg1 >>> 0, arg2, arg3, arg4);
             },
             __wbg_drawArrays_a84b9461c60b5d98: function(arg0, arg1, arg2, arg3) {
                 arg0.drawArrays(arg1 >>> 0, arg2, arg3);
@@ -655,6 +741,9 @@ let wasm_bindgen = (function(exports) {
     const CampusFinalization = (typeof FinalizationRegistry === 'undefined')
         ? { register: () => {}, unregister: () => {} }
         : new FinalizationRegistry(ptr => wasm.__wbg_campus_free(ptr, 1));
+    const MuseumFinalization = (typeof FinalizationRegistry === 'undefined')
+        ? { register: () => {}, unregister: () => {} }
+        : new FinalizationRegistry(ptr => wasm.__wbg_museum_free(ptr, 1));
 
     function addToExternrefTable0(obj) {
         const idx = wasm.__externref_table_alloc();
@@ -740,6 +829,11 @@ let wasm_bindgen = (function(exports) {
         return result;
     }
 
+    function getArrayU32FromWasm0(ptr, len) {
+        ptr = ptr >>> 0;
+        return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+    }
+
     function getArrayU8FromWasm0(ptr, len) {
         ptr = ptr >>> 0;
         return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
@@ -780,6 +874,14 @@ let wasm_bindgen = (function(exports) {
             if (i === end) return str;
         }
         return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+    }
+
+    let cachedUint32ArrayMemory0 = null;
+    function getUint32ArrayMemory0() {
+        if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+            cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+        }
+        return cachedUint32ArrayMemory0;
     }
 
     let cachedUint8ArrayMemory0 = null;
@@ -903,6 +1005,7 @@ let wasm_bindgen = (function(exports) {
         wasmModule = module;
         cachedDataViewMemory0 = null;
         cachedFloat32ArrayMemory0 = null;
+        cachedUint32ArrayMemory0 = null;
         cachedUint8ArrayMemory0 = null;
         wasm.__wbindgen_start();
         return wasm;

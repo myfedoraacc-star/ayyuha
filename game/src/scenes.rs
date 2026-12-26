@@ -16,7 +16,7 @@ const MIDNIGHT: usize = 13; const COMETS: usize = 14; pub const AURORA: usize = 
 pub struct Stage { pub gems: Vec<Gem>, pub props: Vec<Prop>, pub back: f32, pub up: f32, pub yaw: f32, pub rain: f32, pub lights: f32, pub omen: f32, pub flash: f32 }
 impl Stage {
     pub fn new() -> Stage { Stage { gems: vec![], props: vec![], back: 0.0, up: 0.0, yaw: 0.0, rain: 1.0, lights: 1.0, omen: 0.0, flash: 0.0 } }
-    fn solid(&mut self, model: usize, m: M4) { self.props.push(Prop { model, m, coat: [1.0; 3] }); }
+    fn solid(&mut self, model: usize, m: M4) { self.props.push(Prop { model, m, coat: [1.0; 3], fx: [0.0; 2] }); }
     fn glass(&mut self, model: usize, m: M4, tint: V3, glow: f32, alpha: f32) { self.gems.push(Gem { stone: N + model, m, tint, glow, alpha }); }
 }
 
@@ -25,13 +25,13 @@ pub fn length(stone: usize) -> f32 {
     match stone { AMBER => 6.5, COPPER => 5.0, WAX => 6.0, RAIN => 8.0, FROST => 6.0, NEON => 5.5, STORM => 5.0, GLASS => 6.0, MIDNIGHT => 7.0, COMETS => 5.5, AURORA => 8.0, NEBULA => 7.0, ECLIPSE => 10.0, PULSE => 7.0, KING => 7.5, INFINITY => 11.0, _ => 3.2 }
 }
 
-fn ease(a: f32, b: f32, x: f32) -> f32 { let k = ((x - a) / (b - a)).clamp(0.0, 1.0); k * k * (3.0 - 2.0 * k) }
-fn mix(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
+pub fn ease(a: f32, b: f32, x: f32) -> f32 { let k = ((x - a) / (b - a)).clamp(0.0, 1.0); k * k * (3.0 - 2.0 * k) }
+pub fn mix(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
 fn hash(i: usize, k: f32) -> f32 { ((i as f32 * 12.9898 + k * 78.233).sin() * 43758.547).rem_euclid(1.0) }
 /// Spin that turns a model's nose toward a direction on the ground.
 fn facing(dx: f32, dz: f32) -> f32 { (-dx).atan2(-dz) }
-fn roll(a: f32) -> M4 { let (s, c) = a.sin_cos(); [c, s, 0.0, 0.0, -s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }
-fn mirror() -> M4 { [-1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }
+pub fn roll(a: f32) -> M4 { let (s, c) = a.sin_cos(); [c, s, 0.0, 0.0, -s, c, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }
+pub fn mirror() -> M4 { [-1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] }
 fn hue(h: f32) -> V3 { std::array::from_fn(|i| 0.55 + 0.45 * (TAU * (h + i as f32 / 3.0)).cos()) }
 
 fn whale(s: &mut Stage, m: M4, t: f32, tint: V3, alpha: f32) {
@@ -225,9 +225,9 @@ pub fn residents(s: &mut Stage, counts: &[u32; N], t: f32) {
         let pace = 0.95 + 0.4 * hash(i, 20.0); let walked = t * pace + 60.0 * hash(i, 21.0);
         let (x, z, spin) = stroll(PATHS[i % PATHS.len()], walked); let step = walked * 3.6; let side = 0.35 * (hash(i, 22.0) - 0.5);
         let m = place([x + side, 0.03 * (step * 2.0).cos().abs(), z + side], spin, 0.03, 0.94 + 0.12 * hash(i, 23.0)); let coat = COATS[i % COATS.len()];
-        s.props.push(Prop { model: BODY, m, coat });
+        s.props.push(Prop { model: BODY, m, coat, fx: [0.0; 2] });
         for (sx, ph) in [(-0.1, 0.0), (0.1, PI)] { s.solid(LEG, mul(&m, &place([sx, 0.8, 0.0], 0.0, (step + ph).sin() * 0.52, 1.0))); }
-        if i % 3 != 2 { s.props.push(Prop { model: UMBRELLA, m: mul(&m, &place([0.27, 1.75, -0.2], 0.4, 0.10, 1.0)), coat: COATS[(i * 3 + 1) % COATS.len()] }); }
+        if i % 3 != 2 { s.props.push(Prop { model: UMBRELLA, m: mul(&m, &place([0.27, 1.75, -0.2], 0.4, 0.10, 1.0)), coat: COATS[(i * 3 + 1) % COATS.len()], fx: [0.0; 2] }); }
     }
     if found >= 2 { s.solid(CAT, place([1.35, 0.38, 2.05], 0.6 + 0.25 * (t * 0.3).sin(), 0.0, 1.15)); }
     if have(AMBER) { for i in 0..6 { let an = i as f32 * 1.9 + t * 0.03; s.solid(LANTERN, place([an.sin() * (6.0 + i as f32), 5.6 + (i % 3) as f32 * 1.1 + 0.3 * (t * 0.4 + an).sin(), an.cos() * 5.0 - 5.0], t * 0.2 + an, 0.0, 0.8)); } }

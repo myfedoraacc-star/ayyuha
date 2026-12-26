@@ -52,7 +52,11 @@ assert len(stones) == 21, len(stones)
 props = {}
 for name, mat, col, tri in load('props'): props.setdefault(name[:3], []).append(verts(tri, col, mat))
 assert sorted(props) == [f'p{i:02}' for i in range(len(props))], sorted(props)
-chunks = [np.concatenate(solid), np.concatenate(glass)] + stones + [np.concatenate(props[k]) for k in sorted(props)]
+hall, moving = [], {}
+for name, mat, col, tri in load('museum'): (hall if name.startswith('hall') else moving.setdefault(name[:3], [])).append(verts(tri, col, mat))
+assert sorted(moving) == [f'q{i:02}' for i in range(13)], sorted(moving)
+# Order: campus, dome, stones, campus props, museum parts, museum hall.
+chunks = [np.concatenate(solid), np.concatenate(glass)] + stones + [np.concatenate(props[k]) for k in sorted(props)] + [np.concatenate(moving[k]) for k in sorted(moving)] + [np.concatenate(hall)]
 with open(f'{here}/../src/models.bin', 'wb') as f:
     f.write(struct.pack(f'<{len(chunks) + 1}I', len(chunks), *[len(c) for c in chunks]))
     for c in chunks: f.write(c.tobytes())

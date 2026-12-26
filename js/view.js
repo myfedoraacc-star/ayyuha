@@ -22,6 +22,7 @@ const ICONS = {
   check: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
   flag: '<path d="M6 21V4h12l-3 4.500L18 13H6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  calc: '<rect x="5" y="3.500" width="14" height="17" rx="2.500"/><path d="M8.500 7.500h7M9 12v.1M12 12v.1M15 12v.1M9 16v.1M12 16v.1M15 16v.1"/>',
   home: '<path d="M4 11.500 12 4.500l8 7V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z"/>',
   search: '<path d="M4 6.500h16M4 12h6M4 17.500h5"/><circle cx="15.500" cy="14.500" r="3.700"/><path d="m18.300 17.300 2.700 2.700"/>',
   map: '<path d="M9 5 3.500 7v12L9 17l6 2 5.500-2V5L15 7zM9 5v12M15 7v12"/>',

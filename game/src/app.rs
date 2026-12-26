@@ -8,7 +8,7 @@ use web_sys::{Element, HtmlCanvasElement, HtmlElement, PointerEvent};
 enum Phase { Idle, Charge, Show, Won, Crack }
 
 struct App {
-    host: HtmlElement, page: js_sys::Object, gfx: Option<Gfx>, game: Game,
+    host: HtmlElement, page: js_sys::Object, gfx: Option<Gfx>, canvas: Option<HtmlCanvasElement>, game: Game,
     phase: Phase, since: f64, now: f64, last: f64, got: usize, card: usize, fresh: bool, chain: u32, fused: bool, asked: bool, paused: bool,
     open: Option<usize>, note: String, lit: f32, look: (f32, f32), drag: Option<(f32, f32)>, scale: f32, slow: f32, fall: f32, tour: bool, calm: bool, running: bool, muted: bool,
 }
@@ -17,7 +17,7 @@ fn lit(found: usize) -> f32 { [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, N].iter().r
 type Shared = Rc<RefCell<App>>;
 
 fn css(c: [f32; 3]) -> String { format!("rgb({:.0} {:.0} {:.0})", c[0] * 255.0, c[1] * 255.0, c[2] * 255.0) }
-fn window() -> web_sys::Window { web_sys::window().unwrap() }
+pub fn window() -> web_sys::Window { web_sys::window().unwrap() }
 fn random() -> f64 {
     let mut b = [0u8; 8];
     // Without a secure source, fall back to the browser's ordinary one.
@@ -197,7 +197,7 @@ impl App {
         let dpr = (window().device_pixel_ratio() as f32).min(1.6) * self.scale;
         let look = [0.0, if w < h { 2.2 } else { 1.9 } + stage.up, 0.0];
         if let Some(gfx) = self.gfx.as_mut() {
-            gfx.draw(&Frame { t, eye, look, lit: self.lit * stage.lights, omen, theme, gems, props: stage.props, rain: self.fall, charge, burst, tint, flash, dof }, (w * dpr) as i32, (h * dpr) as i32);
+            gfx.draw(&Frame { t, hub: [0.0, 2.45, 0.0], eye, look, lit: self.lit * stage.lights, omen, theme, gems, props: stage.props, rain: self.fall, charge, burst, tint, flash, dof }, (w * dpr) as i32, (h * dpr) as i32);
         }
     }
     fn theme(&self) -> [f32; 3] { self.game.theme.map_or([1.0, 0.80, 0.30], |i| STONES[i].color) }
@@ -214,11 +214,9 @@ impl Campus {
         host.set_inner_html("<canvas data-g=\"sky\" aria-label=\"Night view of your campus. Drag to look around.\" role=\"img\"></canvas><div class=\"g-story\"></div><div class=\"g-rolls\"></div><div class=\"g-result\" role=\"status\"></div><div class=\"g-card\" hidden></div><div class=\"g-bottom\"><div class=\"g-act\"></div><ul class=\"g-tray\"></ul></div>");
         let canvas: HtmlCanvasElement = host.query_selector("canvas")?.unwrap().dyn_into()?;
         let calm = window().match_media("(prefers-reduced-motion: reduce)")?.is_some_and(|m| m.matches());
-        let gfx = Gfx::new(canvas);
-        let note = match &gfx { Err(e) => { web_error(e); "This browser can't show the 3D campus. You can still roll.".into() } Ok(_) => String::new() };
         let app: Shared = Rc::new(RefCell::new(App {
-            host: host.clone(), page, gfx: gfx.ok(), game: Game::load(save).unwrap_or_default(), phase: Phase::Idle, since: 0.0, now: 0.0, last: 0.0, got: 0, card: 0, fresh: false, chain: 0, fused: false, asked: false, paused: false,
-            open: None, note, lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, fall: 0.0, tour: false, calm, running: false, muted: false,
+            host: host.clone(), page, gfx: None, canvas: Some(canvas), game: Game::load(save).unwrap_or_default(), phase: Phase::Idle, since: 0.0, now: 0.0, last: 0.0, got: 0, card: 0, fresh: false, chain: 0, fused: false, asked: false, paused: false,
+            open: None, note: String::new(), lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, fall: 0.0, tour: false, calm, running: false, muted: false,
         }));
         app.borrow().ui();
         let a = app.clone();
@@ -260,6 +258,8 @@ impl Campus {
         let mut a = self.app.borrow_mut();
         a.paused = false;
         if a.running { return; }
+        // Set up the drawing on the first visit: the museum uses this game's stones without ever showing the campus.
+        if let Some(c) = a.canvas.take() { match Gfx::new(c, false) { Ok(g) => a.gfx = Some(g), Err(e) => { web_error(&e); a.note = "This browser can't show the 3D campus. You can still roll.".into(); a.ui(); } } }
         a.running = true; a.rain(); a.last = 0.0;
         let _ = window().request_animation_frame(self.tick.borrow().as_ref().unwrap().as_ref().unchecked_ref());
     }
@@ -300,7 +300,11 @@ impl Campus {
     pub fn makers(&self, level: usize) -> Vec<JsValue> { quiz::MAKERS.iter().filter(|k| k.1 == level).map(|k| k.0.into()).collect() }
     /// Every unlock scene in turn, for the preview.
     pub fn tour(&self) { let mut a = self.app.borrow_mut(); a.tour = true; a.chain = 0; a.open = None; a.show_scene(scenes::AMBER); }
-    /// For trying the game out in the preview.
+    /// How many of each stone you own.
+    pub fn counts(&self) -> Vec<u32> { self.app.borrow().game.counts.to_vec() }
+    /// A lost fight cracks the stone won last. Returns its index, or -1 with nothing to lose.
+    pub fn crack(&self, day: u32) -> i32 { let mut a = self.app.borrow_mut(); let s = a.game.crack(day); a.save(); a.ui(); s.map_or(-1, |s| s as i32) }
+    /// Rolls for a won fight, and for trying the game out in the preview.
     pub fn give(&self, n: u32) { let mut a = self.app.borrow_mut(); a.game.rolls += n; a.save(); a.ui(); }
 }
 
@@ -314,4 +318,4 @@ fn listen(t: &web_sys::EventTarget, name: &str, f: impl FnMut(web_sys::Event) + 
     c.forget();   // lives as long as the page: the game is created once
 }
 #[wasm_bindgen]
-extern "C" { #[wasm_bindgen(js_namespace = console, js_name = warn)] fn web_error(e: &JsValue); }
+extern "C" { #[wasm_bindgen(js_namespace = console, js_name = warn)] pub fn web_error(e: &JsValue); }

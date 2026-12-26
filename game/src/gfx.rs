@@ -13,13 +13,13 @@ struct Target { fb: WebGlFramebuffer, tex: WebGlTexture, w: i32, h: i32 }
 struct Buffers { scene: WebGlFramebuffer, color: WebGlRenderbuffer, zbuf: WebGlRenderbuffer, resolved: Target, depth: WebGlTexture, refl: Target, refl_z: WebGlRenderbuffer, soft: [Target; 2], bloom: [Target; 2] }
 
 pub struct Frame {
-    pub t: f32, pub eye: V3, pub look: V3, pub lit: f32, pub omen: f32, pub theme: V3,
+    pub t: f32, pub hub: V3, pub eye: V3, pub look: V3, pub lit: f32, pub omen: f32, pub theme: V3,
     pub gems: Vec<Gem>, pub props: Vec<Prop>, pub rain: f32, pub charge: f32, pub burst: f32, pub tint: V3, pub flash: f32, pub dof: f32,
 }
 
 pub struct Gfx {
     gl: Gl, pub canvas: HtmlCanvasElement,
-    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog, moon: WebGlTexture, svp: M4,
+    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog, leaf: Prog, steam: Prog, key: Prog, moon: WebGlTexture, svp: M4, hall: bool,
     mesh: WebGlVertexArrayObject, empty: WebGlVertexArrayObject, ranges: Vec<(i32, i32)>,
     hdr: bool, samples: i32, buf: Option<Buffers>, size: (i32, i32),
 }
@@ -28,18 +28,20 @@ const MODELS: &[u8] = include_bytes!("models.bin");
 const FULL: i32 = 4;
 
 impl Gfx {
-    pub fn new(canvas: HtmlCanvasElement) -> Result<Gfx, JsValue> {
+    /// `hall` draws the Trap Museum, otherwise the campus.
+    pub fn new(canvas: HtmlCanvasElement, hall: bool) -> Result<Gfx, JsValue> {
         let opt = js_sys::Object::new();
         for (k, v) in [("antialias", false), ("alpha", false)] { js_sys::Reflect::set(&opt, &k.into(), &v.into())?; }
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &opt)?.ok_or("no WebGL 2")?.dyn_into()?;
         let hdr = gl.get_extension("EXT_color_buffer_float")?.is_some();
         let samples = gl.get_parameter(Gl::MAX_SAMPLES)?.as_f64().unwrap_or(0.0).min(4.0) as i32;
-        let prog = |v: &str, f: &str| program(&gl, v, f);
+        let prog = |v: &str, f: &str| program(&gl, v, f, hall);
         let (scene, floor, gem) = (prog(sh::SCENE_VS, sh::SCENE_FS)?, prog(sh::FLOOR_VS, sh::FLOOR_FS)?, prog(sh::SCENE_VS, sh::GEM_FS)?);
         let (sky, rain, spark) = (prog(sh::SKY_VS, sh::SKY_FS)?, prog(sh::RAIN_VS, sh::RAIN_FS)?, prog(sh::SPARK_VS, sh::SPARK_FS)?);
+        let (leaf, steam) = (prog(sh::LEAF_VS, sh::LEAF_FS)?, prog(sh::STEAM_VS, sh::STEAM_FS)?);
         let (blur, post) = (prog(sh::SKY_VS, sh::BLUR_FS)?, prog(sh::SKY_VS, sh::POST_FS)?);
 
-        // models.bin: how many models, their vertex counts, then campus, glass, stones and props back to back.
+        // models.bin: how many models, their vertex counts, in the order given in models/build.py.
         let head = 4 + 4 * i32::from_le_bytes(MODELS[..4].try_into().unwrap()) as usize;
         let mut ranges = vec![]; let mut at = 0;
         for c in MODELS[4..head].chunks(4) { let n = i32::from_le_bytes(c.try_into().unwrap()); ranges.push((at, n)); at += n; }
@@ -49,9 +51,14 @@ impl Gfx {
         gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, &MODELS[head..], Gl::STATIC_DRAW);
         for (i, n, kind, off) in [(0, 3, Gl::SHORT, 0), (1, 4, Gl::BYTE, 8), (2, 4, Gl::UNSIGNED_BYTE, 12)] { gl.enable_vertex_attrib_array(i); gl.vertex_attrib_pointer_with_i32(i, n, kind, true, 16, off); }
         let empty = gl.create_vertex_array().ok_or("vao")?;
-        let (moon, svp) = moonlight(&gl, &prog(sh::MOON_VS, sh::MOON_FS)?, ranges[0].1).ok_or("shadows")?;
-        Ok(Gfx { gl, canvas, moon, svp, scene, floor, gem, sky, rain, spark, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) })
+        let key = prog(sh::MOON_VS, sh::MOON_FS)?;
+        let moon = shadow_map(&gl).ok_or("shadows")?;
+        let mut g = Gfx { gl, canvas, moon, svp: [0.0; 16], hall, key, scene, floor, gem, sky, rain, spark, leaf, steam, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) };
+        if !hall { g.shadows([1.0, 4.0, -7.0], [-0.46, 0.74, 0.49], 24.0, &[]).ok_or("shadows")?; }
+        Ok(g)
     }
+    /// The part of the model file that never moves.
+    fn place(&self) -> (i32, i32) { if self.hall { *self.ranges.last().unwrap() } else { self.ranges[0] } }
     pub fn lost(&self) -> bool { self.gl.is_context_lost() }
 
     fn loc(&self, p: &Prog, n: &'static str) -> Option<WebGlUniformLocation> { p.u.borrow_mut().entry(n).or_insert_with(|| self.gl.get_uniform_location(&p.p, n)).clone() }
@@ -64,7 +71,7 @@ impl Gfx {
     }
     fn begin(&self, p: &Prog, f: &Frame, vp: &M4) {
         self.gl.use_program(Some(&p.p));
-        self.f(p, "t", f.t); self.v3(p, "cam", f.eye); self.v3(p, "theme", f.theme); self.f(p, "lit", f.lit); self.f(p, "omen", f.omen); self.m4(p, "vp", vp);
+        self.f(p, "t", f.t); self.v3(p, "cam", f.eye); self.v3(p, "hub", f.hub); self.v3(p, "theme", f.theme); self.f(p, "lit", f.lit); self.f(p, "omen", f.omen); self.m4(p, "vp", vp);
         self.m4(p, "svp", &self.svp); self.tex(p, "moon", 5, &self.moon);
     }
 
@@ -127,10 +134,11 @@ impl Gfx {
         gl.bind_vertex_array(Some(&self.mesh));
         let p = &self.scene; self.begin(p, f, vp);
         self.m4(p, "m", &place([0.0; 3], 0.0, 0.0, 1.0)); self.f(p, "flip", flip);
-        gl.draw_arrays(Gl::TRIANGLES, self.ranges[0].0, self.ranges[0].1);
+        self.v2(p, "fx", 0.0, 0.0);
+        let (at, n) = self.place(); gl.draw_arrays(Gl::TRIANGLES, at, n);
         for q in &f.props {
             let (at, n) = self.ranges[2 + crate::rules::N + q.model];
-            self.m4(p, "m", &q.m); self.v3(p, "coat", q.coat); gl.draw_arrays(Gl::TRIANGLES, at, n);
+            self.m4(p, "m", &q.m); self.v3(p, "coat", q.coat); self.v2(p, "fx", q.fx[0], q.fx[1]); gl.draw_arrays(Gl::TRIANGLES, at, n);
         }
     }
     fn gems(&self, f: &Frame, vp: &M4, flip: f32) {
@@ -138,7 +146,7 @@ impl Gfx {
         gl.bind_vertex_array(Some(&self.mesh)); self.begin(p, f, vp); self.f(p, "flip", flip);
         gl.enable(Gl::BLEND); gl.blend_func(Gl::SRC_ALPHA, Gl::ONE_MINUS_SRC_ALPHA); gl.enable(Gl::CULL_FACE);
         let dome = Gem { stone: usize::MAX, m: place([0.0; 3], 0.0, 0.0, 1.0), tint: [0.35, 0.95, 0.90], glow: 0.25 + 0.5 * (f.lit / 9.0).min(1.0), alpha: 0.16 };
-        for g in std::iter::once(&dome).chain(&f.gems) {
+        for g in std::iter::once(&dome).skip(self.hall as usize).chain(&f.gems) {
             let (at, n) = self.ranges[g.stone.wrapping_add(2)];
             self.m4(p, "m", &g.m); self.v3(p, "tint", g.tint); self.f(p, "glow", g.glow); self.f(p, "alpha", g.alpha);
             // Far faces first, so the near ones blend over them. The mirror image flips the winding.
@@ -164,6 +172,7 @@ impl Gfx {
 
     pub fn draw(&mut self, f: &Frame, w: i32, h: i32) {
         if self.resize(w, h).is_none() { return; }
+        if self.hall { self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props); }
         let (gl, b) = (&self.gl, self.buf.as_ref().unwrap());
         let aspect = w as f32 / h as f32;
         let ty = if aspect < 1.0 { 0.62 } else { 0.44 }; let tx = ty * aspect;
@@ -182,9 +191,11 @@ impl Gfx {
         gl.bind_vertex_array(Some(&self.empty));
         let p = &self.floor; self.begin(p, f, &vp); self.tex(p, "refl", 0, &b.refl.tex); self.v2(p, "res", w as f32, h as f32);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
+        let p = &self.leaf; self.begin(p, f, &vp); gl.draw_arrays_instanced(Gl::TRIANGLES, 0, 6, if self.hall { 680 } else { 300 });
         self.gems(f, &vp, 1.0);
         gl.enable(Gl::BLEND); gl.blend_func(Gl::ONE, Gl::ONE); gl.depth_mask(false); gl.bind_vertex_array(Some(&self.empty));
-        self.begin(&self.rain, f, &vp); self.f(&self.rain, "fall", f.rain); gl.draw_arrays(Gl::LINES, 0, 1800);
+        if !self.hall { self.begin(&self.rain, f, &vp); self.f(&self.rain, "fall", f.rain); gl.draw_arrays(Gl::LINES, 0, 1800); }
+        let p = &self.steam; self.begin(p, f, &vp); self.f(p, "px", h as f32 * 0.11); gl.draw_arrays(Gl::POINTS, 0, if self.hall { 34 } else { 30 });
         let p = &self.spark; self.begin(p, f, &vp);
         self.f(p, "charge", f.charge); self.f(p, "burst", f.burst); self.f(p, "px", h as f32 * 0.11); self.v3(p, "tint", f.tint);
         gl.draw_arrays(Gl::POINTS, 0, 380);
@@ -197,42 +208,49 @@ impl Gfx {
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.viewport(0, 0, w, h);
         let p = &self.post; gl.use_program(Some(&p.p));
         for (i, (n, t)) in [("sharp", &b.resolved.tex), ("soft", &b.soft[1].tex), ("bloom", &b.bloom[1].tex), ("depth", &b.depth)].into_iter().enumerate() { self.tex(p, n, i as u32, t); }
-        self.f(p, "asp", aspect); self.f(p, "t", f.t); self.f(p, "focus", dot(sub([0.0, 2.45, 0.0], f.eye), fwd)); self.f(p, "dof", f.dof); self.f(p, "flash", f.flash); self.v3(p, "tint", f.tint);
+        self.f(p, "asp", aspect); self.f(p, "t", f.t); self.f(p, "focus", dot(sub(f.hub, f.eye), fwd)); self.f(p, "dof", f.dof); self.f(p, "flash", f.flash); self.v3(p, "tint", f.tint);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
         // Leave no texture bound that the next frame draws into.
         for i in 0..4 { gl.active_texture(Gl::TEXTURE0 + i); gl.bind_texture(Gl::TEXTURE_2D, None); }
     }
 }
 
-fn moonlight(gl: &Gl, p: &Prog, count: i32) -> Option<(WebGlTexture, M4)> {
-    const SIZE: i32 = 2048;
-    let toward = unit([-0.46, 0.74, 0.49]); let (reach, near, far) = (24.0f32, 1.0f32, 90.0f32);
-    let at = [1.0, 4.0, -7.0]; let eye: V3 = std::array::from_fn(|i| at[i] + toward[i] * 45.0);
-    let fwd = toward.map(|x| -x); let right = unit(cross(fwd, [0.0, 1.0, 0.0])); let up = cross(right, fwd);
-    let view = [right[0], up[0], -fwd[0], 0.0, right[1], up[1], -fwd[1], 0.0, right[2], up[2], -fwd[2], 0.0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1.0];
-    let ortho = [1.0 / reach, 0.0, 0.0, 0.0, 0.0, 1.0 / reach, 0.0, 0.0, 0.0, 0.0, -2.0 / (far - near), 0.0, 0.0, 0.0, -(far + near) / (far - near), 1.0];
-    let svp = mul(&ortho, &view);
+const SHADOW: i32 = 2048;
+fn shadow_map(gl: &Gl) -> Option<WebGlTexture> {
     let t = gl.create_texture()?;
-    gl.active_texture(Gl::TEXTURE0); gl.bind_texture(Gl::TEXTURE_2D, Some(&t)); gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::DEPTH_COMPONENT24, SIZE, SIZE);
+    gl.active_texture(Gl::TEXTURE0); gl.bind_texture(Gl::TEXTURE_2D, Some(&t)); gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::DEPTH_COMPONENT24, SHADOW, SHADOW);
     for (k, v) in [(Gl::TEXTURE_MIN_FILTER, Gl::LINEAR), (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR), (Gl::TEXTURE_WRAP_S, Gl::CLAMP_TO_EDGE), (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE), (Gl::TEXTURE_COMPARE_MODE, Gl::COMPARE_REF_TO_TEXTURE), (Gl::TEXTURE_COMPARE_FUNC, Gl::LEQUAL)] { gl.tex_parameteri(Gl::TEXTURE_2D, k, v as i32); }
-    let fb = gl.create_framebuffer()?;
-    gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&fb));
-    gl.framebuffer_texture_2d(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, Some(&t), 0);
-    gl.draw_buffers(&js_sys::Array::of1(&Gl::NONE.into())); gl.read_buffer(Gl::NONE);
     gl.bind_texture(Gl::TEXTURE_2D, None);
-    gl.viewport(0, 0, SIZE, SIZE); gl.enable(Gl::DEPTH_TEST); gl.clear(Gl::DEPTH_BUFFER_BIT);
-    gl.use_program(Some(&p.p)); gl.uniform_matrix4fv_with_f32_array(gl.get_uniform_location(&p.p, "svp").as_ref(), false, &svp);
-    gl.enable(Gl::POLYGON_OFFSET_FILL); gl.polygon_offset(1.5, 3.0);
-    gl.draw_arrays(Gl::TRIANGLES, 0, count);
-    gl.disable(Gl::POLYGON_OFFSET_FILL); gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.delete_framebuffer(Some(&fb));
-    Some((t, svp))
+    Some(t)
+}
+impl Gfx {
+    /// Draw what the key light sees, `reach` metres around `at`.
+    fn shadows(&mut self, at: V3, toward: V3, reach: f32, props: &[Prop]) -> Option<()> {
+        let (near, far) = (1.0f32, 90.0f32); let toward = unit(toward); let eye: V3 = std::array::from_fn(|i| at[i] + toward[i] * 45.0);
+        let fwd = toward.map(|x| -x); let right = unit(cross(fwd, [0.0, 1.0, 0.0])); let up = cross(right, fwd);
+        let view = [right[0], up[0], -fwd[0], 0.0, right[1], up[1], -fwd[1], 0.0, right[2], up[2], -fwd[2], 0.0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1.0];
+        let ortho = [1.0 / reach, 0.0, 0.0, 0.0, 0.0, 1.0 / reach, 0.0, 0.0, 0.0, 0.0, -2.0 / (far - near), 0.0, 0.0, 0.0, -(far + near) / (far - near), 1.0];
+        self.svp = mul(&ortho, &view);
+        let gl = &self.gl; let fb = gl.create_framebuffer()?;
+        gl.active_texture(Gl::TEXTURE0 + 5); gl.bind_texture(Gl::TEXTURE_2D, None);
+        gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&fb));
+        gl.framebuffer_texture_2d(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, Some(&self.moon), 0);
+        gl.draw_buffers(&js_sys::Array::of1(&Gl::NONE.into())); gl.read_buffer(Gl::NONE);
+        gl.viewport(0, 0, SHADOW, SHADOW); gl.enable(Gl::DEPTH_TEST); gl.depth_func(Gl::LEQUAL); gl.depth_mask(true); gl.clear(Gl::DEPTH_BUFFER_BIT);
+        gl.bind_vertex_array(Some(&self.mesh)); gl.use_program(Some(&self.key.p)); self.m4(&self.key, "svp", &self.svp);
+        gl.enable(Gl::POLYGON_OFFSET_FILL); gl.polygon_offset(1.5, 3.0);
+        let still = [(self.place(), place([0.0; 3], 0.0, 0.0, 1.0))];
+        for ((at, n), m) in still.into_iter().chain(props.iter().map(|q| (self.ranges[2 + crate::rules::N + q.model], q.m))) { self.m4(&self.key, "m", &m); gl.draw_arrays(Gl::TRIANGLES, at, n); }
+        gl.disable(Gl::POLYGON_OFFSET_FILL); gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.delete_framebuffer(Some(&fb));
+        Some(())
+    }
 }
 
-fn program(gl: &Gl, vs: &str, fs: &str) -> Result<Prog, JsValue> {
+fn program(gl: &Gl, vs: &str, fs: &str, hall: bool) -> Result<Prog, JsValue> {
     let p = gl.create_program().ok_or("program")?;
     for (kind, src) in [(Gl::VERTEX_SHADER, vs), (Gl::FRAGMENT_SHADER, fs)] {
         let s = gl.create_shader(kind).ok_or("shader")?;
-        gl.shader_source(&s, &format!("{}{}", sh::COMMON, src)); gl.compile_shader(&s); gl.attach_shader(&p, &s);
+        gl.shader_source(&s, &format!("#version 300 es\n{}{}{src}", if hall { "#define HALL\n" } else { "" }, sh::COMMON)); gl.compile_shader(&s); gl.attach_shader(&p, &s);
         if !gl.get_shader_parameter(&s, Gl::COMPILE_STATUS).as_bool().unwrap_or(false) { return Err(gl.get_shader_info_log(&s).unwrap_or_default().into()); }
     }
     gl.link_program(&p);

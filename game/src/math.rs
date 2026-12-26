@@ -9,5 +9,6 @@ pub fn place(at: V3, spin: f32, tilt: f32, s: f32) -> M4 {
 }
 
 /// A solid moving model. `coat` colours the parts made to take it.
-pub struct Prop { pub model: usize, pub m: M4, pub coat: V3 }
+/// `fx`: how golden it is, and how hot it glows, both 0 to 1.
+pub struct Prop { pub model: usize, pub m: M4, pub coat: V3, pub fx: [f32; 2] }
 pub struct Gem { pub stone: usize, pub m: M4, pub tint: V3, pub glow: f32, pub alpha: f32 }
