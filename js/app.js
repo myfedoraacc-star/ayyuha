@@ -5,7 +5,20 @@ const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); retu
 let state = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; } };
 const today = () => SAT.dateKey(new Date());
-const go = (h) => { if (location.hash === h) render(); else location.hash = h; };
+// window.EMBED is set in the Claude preview, where the frame owns the address and blocks downloads and Desmos.
+let embedRoute = '';
+const route = () => (window.EMBED ? embedRoute : location.hash);
+const go = (h) => {
+  if (route() === h) render();
+  else if (window.EMBED) { embedRoute = h; setTimeout(routeChanged); }
+  else location.hash = h;
+};
+const ask = (text, yes, then) => {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<form method="dialog"><p>${esc(text)}</p><div class="actions"><button class="btn primary" value="yes">${esc(yes)}</button><button class="btn" value="no" autofocus>Cancel</button></div></form>`;
+  d.addEventListener('close', () => { d.remove(); if (d.returnValue === 'yes') then(); });
+  document.body.append(d); d.showModal();
+};
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -120,16 +133,16 @@ function settingsView() {
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
     <fieldset class="days"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
     <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
-    <section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
-    <section><h2>Backup</h2><p>Your progress lives only in this browser. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>
+    ${window.EMBED ? '<p class="muted">This is a preview. The built-in calculator and backups work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
+    <section><h2>Backup</h2><p>Your progress lives only in this browser. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
     ${state.flagged.length ? `<section><h2>Reported questions</h2><p>These are left out of your classes. Send the IDs to Claude to get them fixed.</p><ul class="log">${state.flagged.map((id) => `<li><code>${esc(id)}</code><button class="link" data-act="flag" data-id="${esc(id)}">Put back</button></li>`).join('')}</ul></section>` : ''}`, '#/settings');
 }
 
 let lastView = '';
 function render() {
-  const p = location.hash.replace(/^#\/?/, '').split('/');
+  const p = route().replace(/^#\/?/, '').split('/');
   const keep = document.activeElement && document.activeElement.id, s = state.session;
-  const key = location.hash + (s ? s.phase + s.pos + ui.check : '');
+  const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
     : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'settings' ? settingsView() : missing();
@@ -145,7 +158,7 @@ function render() {
 const ACTIONS = {
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
-  abandon: () => { if (confirm('Discard this class and its answers?')) { state.session = null; save(); render(); } },
+  abandon: () => ask('Discard this class and its answers?', 'Discard', () => { state.session = null; save(); render(); }),
   practice: (e, d) => startExtra('practice', d.unit), quiz: (e, d) => startExtra('quiz', d.unit), mistakes: (e, d) => startExtra('mistakes', d.unit),
   exit: () => { save(); go('#/'); },
   calc: toggleCalc,
@@ -175,7 +188,11 @@ const ACTIONS = {
   'drive-del': (e, d) => { delete state.settings.drive[d.id]; save(); render(); },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = `ayyuha-sat-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
 };
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACTIONS[b.dataset.act](e, b.dataset); });
+document.addEventListener('click', (e) => {
+  const a = window.EMBED && e.target.closest('a[href^="#/"]');
+  if (a) { e.preventDefault(); return go(a.getAttribute('href')); }
+  const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACTIONS[b.dataset.act](e, b.dataset);
+});
 
 document.addEventListener('change', async (e) => {
   const d = e.target.dataset, s = state.session;
@@ -187,7 +204,7 @@ document.addEventListener('change', async (e) => {
     let b = null;
     try { b = JSON.parse(await e.target.files[0].text()); } catch { /* handled below */ }
     if (!SAT.validBackup(b)) document.getElementById('set-msg').textContent = 'That file is not a backup from this site. Nothing was changed.';
-    else if (confirm('Replace the progress in this browser with the backup?')) { state = SAT.clean(b); save(); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; }
+    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { state = SAT.clean(b); save(); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
     e.target.value = '';
   }
 });
@@ -197,6 +214,7 @@ document.addEventListener('input', (e) => {
   if (d.out) { s.out[d.out] = e.target.value; save(); }
 });
 document.addEventListener('submit', (e) => {
+  if (e.target.method === 'dialog') return;
   e.preventDefault();
   const f = e.target, v = new FormData(f);
   if (f.dataset.form === 'miss') { state.session.out.misses.push({ ref: v.get('ref').trim(), reason: v.get('reason') }); save(); render(); document.querySelector('[name=ref]').focus(); }
@@ -210,7 +228,8 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && ui.nav) { ui.nav = false; render(); document.getElementById('nav-btn')?.focus(); }
 });
-addEventListener('hashchange', () => { if (location.hash !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); });
+function routeChanged() { if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }
+addEventListener('hashchange', () => { if (!window.EMBED) routeChanged(); });
 addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 render();

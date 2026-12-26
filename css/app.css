@@ -8,7 +8,7 @@
   --sans: 'Public Sans', system-ui, sans-serif; --serif: 'Source Serif 4', Georgia, serif;
 }
 * { box-sizing: border-box; }
-html { color: var(--ink); background: var(--paper); font: 400 1rem/1.55 var(--sans); accent-color: var(--accent); -webkit-text-size-adjust: 100%; }
+html { color-scheme: light; color: var(--ink); background: var(--paper); font: 400 1rem/1.55 var(--sans); accent-color: var(--accent); -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
 ::selection { background: #e6d3df; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -42,6 +42,7 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .field { display: grid; gap: .35rem; font-weight: 600; font-size: .9375rem; } .grow { flex: 1 1 16rem; }
 input:not([type=radio], [type=checkbox]), select { min-height: 44px; width: 100%; padding: .5rem .75rem; font: 400 1rem var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--field); border-radius: 6px; }
 input[type=time], input[type=number] { max-width: 12rem; }
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem; max-width: min(28rem, calc(100vw - 2rem)); color: var(--ink); } dialog::backdrop { background: rgb(28 26 32 / .4); } dialog .actions { margin: 1rem 0 0; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 2rem; padding: .6rem 2rem; border-bottom: 1px solid var(--line); }

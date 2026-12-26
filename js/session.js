@@ -29,7 +29,7 @@ function startExtra(type, unit) {
   if (ids.length) begin(newSession({ type, i: null, unit: unit || null, ids, left: SAT.seconds(ids) }));
 }
 function begin(s) {
-  if (state.session && !confirm('You have a class in progress. Leave it and lose its answers?')) return;
+  if (state.session) return ask('You have a class in progress. Leave it and lose its answers?', 'Leave it', () => { state.session = null; begin(s); });
   Object.assign(ui, { nav: false, check: false, last: null });
   state.session = s; save(); go('#/class');
 }
@@ -181,7 +181,7 @@ function doneView() {
 }
 
 function syncTimer() {
-  const s = state.session, on = s && s.phase === 'main' && location.hash === '#/class';
+  const s = state.session, on = s && s.phase === 'main' && route() === '#/class';
   if (!on) { clearInterval(tick); tick = null; return; }
   if (tick) return;
   let last = Date.now();
@@ -212,6 +212,7 @@ function toggleCalc() {
   const body = document.getElementById('calc-body'), key = state.settings.desmos;
   const link = '<a class="btn" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Open Desmos in a new tab</a>';
   const msg = (t) => { body.innerHTML = `<div class="calc-msg"><p>${t}</p>${link}</div>`; };
+  if (window.EMBED) return msg('The built-in calculator works on the hosted site, not in this preview.');
   if (!key) return msg('Add your free Desmos key in Settings to use the calculator here.');
   msg('Loading Desmos');
   const sc = document.createElement('script');
