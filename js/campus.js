@@ -33,7 +33,9 @@ async function loadGame() {
     // The game is mid-step when it calls these, so answer after it has finished.
     deal: (k) => setTimeout(openCard, 0, k),
     bag: () => setTimeout(openBag, 0),
+    mute: (off) => { state.settings.mute = off; save(); },
   });
+  game.set_muted(!!state.settings.mute);
   const makers = [0, 1, 2].map((l) => game.makers(l));
 }
 async function mountGame() {

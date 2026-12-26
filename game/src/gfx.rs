@@ -29,7 +29,7 @@ pub struct Frame {
 
 pub struct Gfx {
     gl: Gl, pub canvas: HtmlCanvasElement,
-    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog,
+    scene: Prog, floor: Prog, gem: Prog, sky: Prog, rain: Prog, spark: Prog, blur: Prog, post: Prog, moon: WebGlTexture, svp: M4,
     mesh: WebGlVertexArrayObject, empty: WebGlVertexArrayObject, ranges: Vec<(i32, i32)>,
     hdr: bool, samples: i32, buf: Option<Buffers>, size: (i32, i32),
 }
@@ -56,9 +56,10 @@ impl Gfx {
         gl.bind_vertex_array(Some(&mesh));
         gl.bind_buffer(Gl::ARRAY_BUFFER, gl.create_buffer().as_ref());
         gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, &MODELS[52..], Gl::STATIC_DRAW);
-        for (i, n, off) in [(0, 3, 0), (1, 3, 12), (2, 4, 24)] { gl.enable_vertex_attrib_array(i); gl.vertex_attrib_pointer_with_i32(i, n, Gl::FLOAT, false, 40, off); }
+        for (i, n, kind, off) in [(0, 3, Gl::SHORT, 0), (1, 4, Gl::BYTE, 8), (2, 4, Gl::UNSIGNED_BYTE, 12)] { gl.enable_vertex_attrib_array(i); gl.vertex_attrib_pointer_with_i32(i, n, kind, true, 16, off); }
         let empty = gl.create_vertex_array().ok_or("vao")?;
-        Ok(Gfx { gl, canvas, scene, floor, gem, sky, rain, spark, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) })
+        let (moon, svp) = moonlight(&gl, &prog(sh::MOON_VS, sh::MOON_FS)?, ranges[0].1).ok_or("shadows")?;
+        Ok(Gfx { gl, canvas, moon, svp, scene, floor, gem, sky, rain, spark, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) })
     }
     pub fn lost(&self) -> bool { self.gl.is_context_lost() }
 
@@ -73,6 +74,7 @@ impl Gfx {
     fn begin(&self, p: &Prog, f: &Frame, vp: &M4) {
         self.gl.use_program(Some(&p.p));
         self.f(p, "t", f.t); self.v3(p, "cam", f.eye); self.v3(p, "theme", f.theme); self.f(p, "lit", f.lit); self.f(p, "omen", f.omen); self.m4(p, "vp", vp);
+        self.m4(p, "svp", &self.svp); self.tex(p, "moon", 5, &self.moon);
     }
 
     fn texture(&self, format: u32, w: i32, h: i32, filter: u32) -> Option<WebGlTexture> {
@@ -200,11 +202,35 @@ impl Gfx {
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.viewport(0, 0, w, h);
         let p = &self.post; gl.use_program(Some(&p.p));
         for (i, (n, t)) in [("sharp", &b.resolved.tex), ("soft", &b.soft[1].tex), ("bloom", &b.bloom[1].tex), ("depth", &b.depth)].into_iter().enumerate() { self.tex(p, n, i as u32, t); }
-        self.f(p, "t", f.t); self.f(p, "focus", dot(sub([0.0, 2.45, 0.0], f.eye), fwd)); self.f(p, "dof", f.dof); self.f(p, "flash", f.flash); self.v3(p, "tint", f.tint);
+        self.f(p, "asp", aspect); self.f(p, "t", f.t); self.f(p, "focus", dot(sub([0.0, 2.45, 0.0], f.eye), fwd)); self.f(p, "dof", f.dof); self.f(p, "flash", f.flash); self.v3(p, "tint", f.tint);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
         // Leave no texture bound that the next frame draws into.
         for i in 0..4 { gl.active_texture(Gl::TEXTURE0 + i); gl.bind_texture(Gl::TEXTURE_2D, None); }
     }
+}
+
+fn moonlight(gl: &Gl, p: &Prog, count: i32) -> Option<(WebGlTexture, M4)> {
+    const SIZE: i32 = 2048;
+    let toward = unit([-0.46, 0.74, 0.49]); let (reach, near, far) = (24.0f32, 1.0f32, 90.0f32);
+    let at = [1.0, 4.0, -7.0]; let eye: V3 = std::array::from_fn(|i| at[i] + toward[i] * 45.0);
+    let fwd = toward.map(|x| -x); let right = unit(cross(fwd, [0.0, 1.0, 0.0])); let up = cross(right, fwd);
+    let view = [right[0], up[0], -fwd[0], 0.0, right[1], up[1], -fwd[1], 0.0, right[2], up[2], -fwd[2], 0.0, -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1.0];
+    let ortho = [1.0 / reach, 0.0, 0.0, 0.0, 0.0, 1.0 / reach, 0.0, 0.0, 0.0, 0.0, -2.0 / (far - near), 0.0, 0.0, 0.0, -(far + near) / (far - near), 1.0];
+    let svp = mul(&ortho, &view);
+    let t = gl.create_texture()?;
+    gl.active_texture(Gl::TEXTURE0); gl.bind_texture(Gl::TEXTURE_2D, Some(&t)); gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::DEPTH_COMPONENT24, SIZE, SIZE);
+    for (k, v) in [(Gl::TEXTURE_MIN_FILTER, Gl::LINEAR), (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR), (Gl::TEXTURE_WRAP_S, Gl::CLAMP_TO_EDGE), (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE), (Gl::TEXTURE_COMPARE_MODE, Gl::COMPARE_REF_TO_TEXTURE), (Gl::TEXTURE_COMPARE_FUNC, Gl::LEQUAL)] { gl.tex_parameteri(Gl::TEXTURE_2D, k, v as i32); }
+    let fb = gl.create_framebuffer()?;
+    gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&fb));
+    gl.framebuffer_texture_2d(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, Some(&t), 0);
+    gl.draw_buffers(&js_sys::Array::of1(&Gl::NONE.into())); gl.read_buffer(Gl::NONE);
+    gl.bind_texture(Gl::TEXTURE_2D, None);
+    gl.viewport(0, 0, SIZE, SIZE); gl.enable(Gl::DEPTH_TEST); gl.clear(Gl::DEPTH_BUFFER_BIT);
+    gl.use_program(Some(&p.p)); gl.uniform_matrix4fv_with_f32_array(gl.get_uniform_location(&p.p, "svp").as_ref(), false, &svp);
+    gl.enable(Gl::POLYGON_OFFSET_FILL); gl.polygon_offset(1.5, 3.0);
+    gl.draw_arrays(Gl::TRIANGLES, 0, count);
+    gl.disable(Gl::POLYGON_OFFSET_FILL); gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.delete_framebuffer(Some(&fb));
+    Some((t, svp))
 }
 
 fn program(gl: &Gl, vs: &str, fs: &str) -> Result<Prog, JsValue> {

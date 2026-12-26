@@ -13,7 +13,7 @@ js-sys = "0.3"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
 version = "0.3"
-features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "CssStyleDeclaration", "Event", "EventTarget", "MouseEvent", "PointerEvent", "Crypto", "MediaQueryList", "Performance",
+features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "CssStyleDeclaration", "Event", "EventTarget", "MouseEvent", "PointerEvent", "Crypto", "MediaQueryList", "Performance", "AudioContext", "BaseAudioContext", "AudioContextState", "AudioNode", "AudioParam", "AudioDestinationNode", "AudioScheduledSourceNode", "GainNode", "OscillatorNode", "OscillatorType", "BiquadFilterNode", "BiquadFilterType", "AudioBuffer", "AudioBufferSourceNode", "DynamicsCompressorNode",
   "WebGl2RenderingContext", "WebGlProgram", "WebGlShader", "WebGlBuffer", "WebGlVertexArrayObject", "WebGlFramebuffer", "WebGlRenderbuffer", "WebGlTexture", "WebGlUniformLocation"]
 
 [profile.release]

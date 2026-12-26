@@ -1,5 +1,6 @@
 """Turn the Sculta scenes into one flat-shaded vertex file for the game.
-Vertex: position, normal, colour (9 x f32) and light group (f32; -1 = never lit).
+Vertex, 16 bytes: position (3 x i16, 40 m = 32767, 2 spare), normal and surface kind (4 x i8),
+colour and light group (4 x u8; group 255 = never lit).
 Usage: python3 build.py <path to sculta cli>"""
 import json, re, struct, subprocess, sys, tempfile, os
 import numpy as np
@@ -34,19 +35,22 @@ def load(name):
     for r in g['scenes'][g.get('scene', 0)]['nodes']: walk(r, np.eye(4))
     return parts
 
-def verts(tri, col, group):
+KINDS = np.dtype([('p', '<i2', 4), ('n', 'i1', 4), ('c', 'u1', 4)])
+def verts(tri, col, mat):
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); l = np.linalg.norm(n, axis=1); tri = tri[l > 1e-9]; n = n[l > 1e-9] / l[l > 1e-9][:, None]
-    v = np.zeros((len(tri) * 3, 10), np.float32); v[:, :3] = tri.reshape(-1, 3); v[:, 3:6] = np.repeat(n, 3, 0); v[:, 6:9] = col; v[:, 9] = group
+    g, k = re.search(r'_g(\d+)$', mat), re.search(r'_k(\d+)$', mat)
+    v = np.zeros(len(tri) * 3, KINDS); p = tri.reshape(-1, 3) / 40 * 32767
+    assert abs(p).max() < 32767, mat
+    v['p'][:, :3] = np.round(p); v['n'][:, :3] = np.round(np.repeat(n, 3, 0) * 127); v['n'][:, 3] = int(k[1]) if k else 0
+    v['c'][:, :3] = np.round(np.array(col) * 255); v['c'][:, 3] = int(g[1]) if g else 255
     return v
 
 campus = load('campus'); solid, glass = [], []
-for name, mat, col, tri in campus:
-    m = re.search(r'_g(\d+)$', mat)
-    (glass if mat == 'glass' else solid).append(verts(tri, col, int(m[1]) if m else -1))
-stones = [verts(t, c, -1) for _, _, c, t in sorted(load('stones'), key=lambda p: p[0])]
+for name, mat, col, tri in campus: (glass if mat == 'glass' else solid).append(verts(tri, col, mat))
+stones = [verts(t, c, '') for _, _, c, t in sorted(load('stones'), key=lambda p: p[0])]
 assert len(stones) == 11, len(stones)
 chunks = [np.concatenate(solid), np.concatenate(glass)] + stones
 with open(f'{here}/../src/models.bin', 'wb') as f:
     f.write(struct.pack('<13I', *[len(c) for c in chunks]))
-    for c in chunks: f.write(c.astype('<f4').tobytes())
+    for c in chunks: f.write(c.tobytes())
 print('vertices', [len(c) for c in chunks], 'bytes', os.path.getsize(f'{here}/../src/models.bin'))

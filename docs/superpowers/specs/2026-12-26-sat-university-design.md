@@ -100,3 +100,6 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - Visual rules from the owner: procedural models, emissive light, particles, reflections,
   translucency, depth of field.
 - Rust for the game only; the study site stays as it is.
+- Sound: rain and a quiet chord on the campus, plus roll, reveal, win, crack, fuse and clock bell. Silent until
+  the first click, on question cards and off the page. The mute choice is remembered.
+- Depth: carved models in Sculta, moon shadows, corner shading, and brick, block, slate and wood surfaces.
