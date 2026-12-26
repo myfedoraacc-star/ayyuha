@@ -87,19 +87,16 @@ SAT.missedWeeks = (state, today) => {
   return out;
 };
 // Question for a rolled stone. level: 0 easy to 3 expert. used: question ids in the inventory, newest last.
-// makers: names of the generated math types for that level. Class questions join in a week after you answer them.
-SAT.pickGame = (state, level, used, makers, today, rnd = Math.random) => {
-  const name = ['easy', 'medium', 'hard', 'expert'][level], any = (l) => l[Math.floor(rnd() * l.length)];
-  const old = SAT.usable(state).filter((q) => state.answers[q.id] && SAT.daysBetween(state.answers[q.id].date, today) >= 7);
-  const pool = SAT.gameQuestions.concat(old).filter((q) => q.level === name && !state.flagged.includes(q.id));
+// makers: names of the generated math types for that level. The 500 game questions are used up first, and classes never use them.
+SAT.pickGame = (state, level, used, makers, rnd = Math.random) => {
+  const any = (l) => l[Math.floor(rnd() * l.length)], name = ['easy', 'medium', 'hard', 'expert'][level];
+  const pool = SAT.gameQuestions.filter((q) => q.level === name && !state.flagged.includes(q.id));
   const seen = new Set(used), fresh = pool.filter((q) => !seen.has(q.id));
-  const verbal = fresh.filter((q) => !SAT.isMath(q)), math = fresh.filter(SAT.isMath);
-  if (verbal.length && rnd() < 0.55) return any(verbal).id;
-  if (math.length && (level === 3 || rnd() < 0.6)) return any(math).id;
-  if (level === 3 && verbal.length) return any(verbal).id;
-  if (makers.length) return `gen:${any(makers)}:${Math.floor(rnd() * 1e9)}`;
+  if (fresh.length) return any(fresh).id;
+  // All of this level is used up. Never borrow from another level: make a new one, or bring back an old one.
+  if (makers.length && (!pool.length || rnd() < 0.7)) return `gen:${any(makers)}:${Math.floor(rnd() * 1e9)}`;
   const recent = new Set(used.slice(-8));
-  return any(pool.filter((q) => !recent.has(q.id)).concat(pool.length ? [] : SAT.questions)).id;
+  return any(pool.filter((q) => !recent.has(q.id)).concat(pool.length ? [] : SAT.gameQuestions)).id;
 };
 SAT.weekOf = (key) => Math.min(10, Math.max(1, Math.floor(SAT.daysBetween(SAT.START, key) / 7) + 1));
 
@@ -118,7 +115,7 @@ SAT.isRight = (q, given) => {
 
 SAT.addLog = (state, what, note = '', t = Date.now()) => {
   state.log.push({ t, what, note });
-  if (state.log.length > 2000) state.log.splice(0, state.log.length - 2000);   // far more than one course makes
+  if (state.log.length > 5000) state.log.splice(0, state.log.length - 5000);   // far more than one course makes
 };
 
 // A missed question leaves the log after two right answers in a row.

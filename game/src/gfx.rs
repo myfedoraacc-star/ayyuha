@@ -1,30 +1,20 @@
 //! A small WebGL 2 renderer: planar reflection, scene, gems, particles, then blur, bloom and focus.
-use crate::shaders as sh;
+use crate::{math::*, shaders as sh};
 use std::{cell::RefCell, collections::HashMap};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext as Gl, *};
 
-pub type V3 = [f32; 3];
-pub type M4 = [f32; 16];
-pub fn mul(a: &M4, b: &M4) -> M4 { std::array::from_fn(|i| (0..4).map(|k| a[k * 4 + i % 4] * b[i / 4 * 4 + k]).sum()) }
 fn sub(a: V3, b: V3) -> V3 { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 fn dot(a: V3, b: V3) -> f32 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
 fn cross(a: V3, b: V3) -> V3 { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
 fn unit(a: V3) -> V3 { let l = dot(a, a).sqrt(); a.map(|x| x / l) }
-/// Move, spin about Y, tilt about X, scale.
-pub fn place(at: V3, spin: f32, tilt: f32, s: f32) -> M4 {
-    let ((sy, cy), (sx, cx)) = (spin.sin_cos(), tilt.sin_cos());
-    [cy * s, 0.0, -sy * s, 0.0, sy * sx * s, cx * s, cy * sx * s, 0.0, sy * cx * s, -sx * s, cy * cx * s, 0.0, at[0], at[1], at[2], 1.0]
-}
-
 struct Prog { p: WebGlProgram, u: RefCell<HashMap<&'static str, Option<WebGlUniformLocation>>> }
 struct Target { fb: WebGlFramebuffer, tex: WebGlTexture, w: i32, h: i32 }
 struct Buffers { scene: WebGlFramebuffer, color: WebGlRenderbuffer, zbuf: WebGlRenderbuffer, resolved: Target, depth: WebGlTexture, refl: Target, refl_z: WebGlRenderbuffer, soft: [Target; 2], bloom: [Target; 2] }
 
-pub struct Gem { pub stone: usize, pub m: M4, pub tint: V3, pub glow: f32, pub alpha: f32 }
 pub struct Frame {
     pub t: f32, pub eye: V3, pub look: V3, pub lit: f32, pub omen: f32, pub theme: V3,
-    pub gems: Vec<Gem>, pub charge: f32, pub burst: f32, pub tint: V3, pub flash: f32, pub dof: f32,
+    pub gems: Vec<Gem>, pub props: Vec<Prop>, pub rain: f32, pub charge: f32, pub burst: f32, pub tint: V3, pub flash: f32, pub dof: f32,
 }
 
 pub struct Gfx {
@@ -49,13 +39,14 @@ impl Gfx {
         let (sky, rain, spark) = (prog(sh::SKY_VS, sh::SKY_FS)?, prog(sh::RAIN_VS, sh::RAIN_FS)?, prog(sh::SPARK_VS, sh::SPARK_FS)?);
         let (blur, post) = (prog(sh::SKY_VS, sh::BLUR_FS)?, prog(sh::SKY_VS, sh::POST_FS)?);
 
-        // models.bin: 13 vertex counts, then campus, glass and the eleven stones back to back.
+        // models.bin: how many models, their vertex counts, then campus, glass, stones and props back to back.
+        let head = 4 + 4 * i32::from_le_bytes(MODELS[..4].try_into().unwrap()) as usize;
         let mut ranges = vec![]; let mut at = 0;
-        for c in MODELS[..52].chunks(4) { let n = i32::from_le_bytes(c.try_into().unwrap()); ranges.push((at, n)); at += n; }
+        for c in MODELS[4..head].chunks(4) { let n = i32::from_le_bytes(c.try_into().unwrap()); ranges.push((at, n)); at += n; }
         let mesh = gl.create_vertex_array().ok_or("vao")?;
         gl.bind_vertex_array(Some(&mesh));
         gl.bind_buffer(Gl::ARRAY_BUFFER, gl.create_buffer().as_ref());
-        gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, &MODELS[52..], Gl::STATIC_DRAW);
+        gl.buffer_data_with_u8_array(Gl::ARRAY_BUFFER, &MODELS[head..], Gl::STATIC_DRAW);
         for (i, n, kind, off) in [(0, 3, Gl::SHORT, 0), (1, 4, Gl::BYTE, 8), (2, 4, Gl::UNSIGNED_BYTE, 12)] { gl.enable_vertex_attrib_array(i); gl.vertex_attrib_pointer_with_i32(i, n, kind, true, 16, off); }
         let empty = gl.create_vertex_array().ok_or("vao")?;
         let (moon, svp) = moonlight(&gl, &prog(sh::MOON_VS, sh::MOON_FS)?, ranges[0].1).ok_or("shadows")?;
@@ -137,6 +128,10 @@ impl Gfx {
         let p = &self.scene; self.begin(p, f, vp);
         self.m4(p, "m", &place([0.0; 3], 0.0, 0.0, 1.0)); self.f(p, "flip", flip);
         gl.draw_arrays(Gl::TRIANGLES, self.ranges[0].0, self.ranges[0].1);
+        for q in &f.props {
+            let (at, n) = self.ranges[2 + crate::rules::N + q.model];
+            self.m4(p, "m", &q.m); self.v3(p, "coat", q.coat); gl.draw_arrays(Gl::TRIANGLES, at, n);
+        }
     }
     fn gems(&self, f: &Frame, vp: &M4, flip: f32) {
         let gl = &self.gl; let p = &self.gem;
@@ -189,7 +184,7 @@ impl Gfx {
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
         self.gems(f, &vp, 1.0);
         gl.enable(Gl::BLEND); gl.blend_func(Gl::ONE, Gl::ONE); gl.depth_mask(false); gl.bind_vertex_array(Some(&self.empty));
-        self.begin(&self.rain, f, &vp); gl.draw_arrays(Gl::LINES, 0, 1800);
+        self.begin(&self.rain, f, &vp); self.f(&self.rain, "fall", f.rain); gl.draw_arrays(Gl::LINES, 0, 1800);
         let p = &self.spark; self.begin(p, f, &vp);
         self.f(p, "charge", f.charge); self.f(p, "burst", f.burst); self.f(p, "px", h as f32 * 0.11); self.v3(p, "tint", f.tint);
         gl.draw_arrays(Gl::POINTS, 0, 380);

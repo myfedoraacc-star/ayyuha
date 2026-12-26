@@ -1,6 +1,6 @@
 """Turn the Sculta scenes into one flat-shaded vertex file for the game.
 Vertex, 16 bytes: position (3 x i16, 40 m = 32767, 2 spare), normal and surface kind (4 x i8),
-colour and light group (4 x u8; group 255 = never lit).
+colour and light group (4 x u8; group 255 = never lit, 250 = takes the coat colour).
 Usage: python3 build.py <path to sculta cli>"""
 import json, re, struct, subprocess, sys, tempfile, os
 import numpy as np
@@ -48,9 +48,12 @@ def verts(tri, col, mat):
 campus = load('campus'); solid, glass = [], []
 for name, mat, col, tri in campus: (glass if mat == 'glass' else solid).append(verts(tri, col, mat))
 stones = [verts(t, c, '') for _, _, c, t in sorted(load('stones'), key=lambda p: p[0])]
-assert len(stones) == 11, len(stones)
-chunks = [np.concatenate(solid), np.concatenate(glass)] + stones
+assert len(stones) == 21, len(stones)
+props = {}
+for name, mat, col, tri in load('props'): props.setdefault(name[:3], []).append(verts(tri, col, mat))
+assert sorted(props) == [f'p{i:02}' for i in range(len(props))], sorted(props)
+chunks = [np.concatenate(solid), np.concatenate(glass)] + stones + [np.concatenate(props[k]) for k in sorted(props)]
 with open(f'{here}/../src/models.bin', 'wb') as f:
-    f.write(struct.pack('<13I', *[len(c) for c in chunks]))
+    f.write(struct.pack(f'<{len(chunks) + 1}I', len(chunks), *[len(c) for c in chunks]))
     for c in chunks: f.write(c.tobytes())
 print('vertices', [len(c) for c in chunks], 'bytes', os.path.getsize(f'{here}/../src/models.bin'))

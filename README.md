@@ -15,13 +15,15 @@ Progress is stored in the browser; use Settings > Backup to move or keep it.
 ## Campus game
 
 `game/` is a Rust game (WebGL 2, no engine) compiled to `campus/`. Classes earn
-rolls. A roll finds one of eleven stones and a question of matching difficulty; a
-right answer wins the stone and lights part of the campus.
+rolls. A roll finds one of twenty-one stones and a question of matching difficulty; a
+right answer wins the stone, gives the roll back and lights part of the campus. Sixteen
+stones have their own unlock scene, and students, a whale, a fox and an owl move in.
 
 - `game/src/rules.rs`: odds, rewards and penalties, with tests. The odds shown are the real odds.
 - `game/src/quiz.rs`: 21 kinds of generated math question. `tools/check_generated.py` solves them again from their text.
 - `game/src/shaders.rs`: carved surfaces, shadows and the rest of the look.
-- `js/data/q-game-*.js`: 120 written questions used only by the game. `js/campus.js`: question card and inventory.
+- `js/data/q-game-*.js`: 500 questions used only by the game. `tools/make_game_math.py` writes
+  the second math file and `tools/check_game_math_2.py` answers it again from the printed text. `js/campus.js`: question card and inventory.
 - `game/models/`: Sculta scripts for the 3D models. `python3 game/models/build.py <sculta cli>` rebuilds them.
 - `game/build.sh`: runs the tests and rebuilds `campus/`.
 

@@ -158,8 +158,10 @@ let wasm_bindgen = (function(exports) {
          * `classes`: "0:0,1:1" (class:short). `missed`: "1:2" (finished week:missed classes).
          * @param {string} classes
          * @param {string} missed
+         * @param {number} day
          */
-        sync(classes, missed) {
+        sync(classes, missed, day) {
+            const val3 = +day;
             let ptr0, len0, ptr1, len1;
             try {
                 ptr0 = passStringToWasm0(classes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -171,7 +173,13 @@ let wasm_bindgen = (function(exports) {
                 if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
                 throw e;
             }
-            wasm.campus_sync(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            wasm.campus_sync(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
+        }
+        /**
+         * Every unlock scene in turn, for the preview.
+         */
+        tour() {
+            wasm.campus_tour(this.__wbg_ptr);
         }
     }
     if (Symbol.dispose) Campus.prototype[Symbol.dispose] = Campus.prototype.free;

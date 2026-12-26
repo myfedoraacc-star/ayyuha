@@ -85,14 +85,16 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - **Calculator:** embed Desmos with the owner's own API key (desmos.com/my-api).
 
 ## Campus game (26 Dec, second version)
-- A roll gives a sealed stone, 1 in 4 to 1 in 1000. Rarity sets the question: easy, medium, hard, expert.
+- A roll gives a sealed stone, 1 in 6 to 1 in 10,000, 21 stones. Rarity sets the question: easy, medium, hard, expert.
 - Right wins the stone. Wrong cracks it; it can be repaired from the next day. Any question can be saved for later.
 - Every card stays in the inventory with its explanation.
 - Risk: stake a stone just won on a harder question for the next one up. Losing cracks the original.
 - Luck: 3 first-try answers in a row multiply rare odds by 1.5, 6 by 2. Printed odds always include it.
-- 6 rolls per class, 3 per short class, 10 to start. A missed class costs 3 after its week ends, never a stone.
+- 6 rolls per class, 3 per short class, 3 for the first visit of a day, 10 to start. A right answer gives the roll
+  back, so a run lasts until a miss; fused and risked stones give none. Within 8 rolls one is always rare.
+- What is already owned never changes the odds, and a question never comes from another level. A missed class costs 3 after its week ends, never a stone.
 - Fuse 2 spares into a sealed stone of the next rarity. Simulated with full attendance and realistic
-  accuracy: about 14 questions per class, 99% finish the set.
+  accuracy, playing every roll to the end: half finish the set by class 26, 87% by the last class.
 - Questions are original or generated. The @satashkent books were not used: they say they contain
   real SAT exam questions and are not affiliated with College Board.
 - Each stone lights part of the campus; the story runs First year to Graduate. A stone can

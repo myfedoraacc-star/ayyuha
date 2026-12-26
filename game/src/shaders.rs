@@ -13,8 +13,8 @@ vec3 sky(vec3 d){
   float y=max(d.y,0.);
   vec3 c=mix(FOG*1.15,vec3(.006,.022,.050),smoothstep(0.,.4,y));
   c+=vec3(.012,.045,.055)*fbm(d.xz/(y+.25)*1.6+t*.02)*smoothstep(.0,.3,y);
-  if(omen>=1.){ float x=d.x*3.+sin(d.x*5.+t*.15)*.5; float b=fbm(vec2(x*1.6,t*.07)); float band=smoothstep(.07,.2,y)*smoothstep(.7,.24,y);
-    c+=band*pow(b,2.)*(.6+.4*sin(x*18.+t*.6))*mix(vec3(.1,.9,.5),vec3(.4,.3,1.),smoothstep(.3,.7,y))*1.5; }
+  if(omen>0.){ float x=d.x*3.+sin(d.x*5.+t*.15)*.5; float b=fbm(vec2(x*1.6,t*.07)); float band=smoothstep(.07,.2,y)*smoothstep(.7,.24,y);
+    c+=band*pow(b,2.)*(.6+.4*sin(x*18.+t*.6))*mix(vec3(.1,.9,.5),vec3(.4,.3,1.),smoothstep(.3,.7,y))*1.5*min(omen,1.); }
   vec3 m=normalize(vec3(-.235,.225,-1.)); float a=distance(d,m);
   if(omen>=2.) c+=vec3(1.,.82,.4)*(smoothstep(.014,.0,abs(a-.05))*3.+.06/(1.+a*a*60.))*step(.042,a);
   else c+=vec3(.55,.8,.85)*(smoothstep(.036,.032,a)*.8+.035/(1.+a*a*90.));
@@ -29,8 +29,8 @@ vec3 fog(vec3 c,vec3 w){ float d=distance(w,cam); return mix(c,FOG*(1.+w.y*.04),
 
 pub const SCENE_VS: &str = r#"
 layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 c;
-uniform mat4 vp, m; uniform float flip; out vec3 w; out vec3 nn; flat out vec4 col; flat out float kind;
-void main(){ w=(m*vec4(p*40.,1.)).xyz; nn=mat3(m)*n.xyz; kind=floor(n.w*127.+.5); float g=floor(c.a*255.+.5); col=vec4(c.rgb,g>200.?-1.:g); gl_Position=vp*vec4(w.x,w.y*flip,w.z,1.); }"#;
+uniform mat4 vp, m; uniform float flip; uniform vec3 coat; out vec3 w; out vec3 nn; flat out vec4 col; flat out float kind;
+void main(){ w=(m*vec4(p*40.,1.)).xyz; nn=mat3(m)*n.xyz; kind=floor(n.w*127.+.5); float g=floor(c.a*255.+.5); col=vec4(g==250.?c.rgb*coat:c.rgb,g>200.?-1.:g); gl_Position=vp*vec4(w.x,w.y*flip,w.z,1.); }"#;
 pub const SCENE_FS: &str = r#"
 in vec3 w; in vec3 nn; flat in vec4 col; flat in float kind; uniform float flip; out vec4 o;
 // Carved surfaces, as a height in metres over the wall: 1 stone blocks, 2 brick, 3 slates, 4 wood grain, 5 bark and leaves.
@@ -114,8 +114,8 @@ void main(){ vec3 d=normalize(fwd+right*q.x*fov.x+up*q.y*fov.y); d.y*=flip; o=ve
 
 // Rain (lines) and sparks (points), placed from the vertex number alone.
 pub const RAIN_VS: &str = r#"
-uniform mat4 vp; out float a;
-void main(){ float i=float(gl_VertexID/2), e=float(gl_VertexID&1); vec3 p=vec3(h1(i)*34.-17., mod(h1(i+.37)*15.-t*(12.+4.*h1(i+.71)),15.), h1(i+.13)*30.-20.);
+uniform mat4 vp; uniform float fall; out float a;
+void main(){ float i=float(gl_VertexID/2), e=float(gl_VertexID&1); vec3 p=vec3(h1(i)*34.-17., mod(h1(i+.37)*15.-fall*(12.+4.*h1(i+.71)),15.), h1(i+.13)*30.-20.);
   p.y+=e*.42; p.x+=e*.05; a=.10+.12*h1(i+.9); gl_Position=vp*vec4(p,1.); }"#;
 pub const RAIN_FS: &str = "in float a; out vec4 o; void main(){ o=vec4(vec3(.55,.85,.92)*a,1.); }";
 pub const SPARK_VS: &str = r#"

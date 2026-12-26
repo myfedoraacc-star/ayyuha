@@ -85,29 +85,23 @@ test('question bank is well formed', () => {
   }
 });
 test('game questions are well formed and picked by level', () => {
-  require('../js/data/q-game-verbal.js'); require('../js/data/q-game-math.js');
-  assert.equal(S.gameQuestions.length, 120);
+  require('../js/data/q-game-verbal.js'); require('../js/data/q-game-math.js'); require('../js/data/q-game-verbal-2.js'); require('../js/data/q-game-math-2.js');
+  assert.equal(S.gameQuestions.length, 500);
   S.gameQuestions.forEach((q) => { checkQuestion(q); if (!S.isMath(q)) assert.ok(q.passage, q.id); });
   assert.ok(S.questions.every((q) => !S.gameQuestions.includes(q)) && !S.hasSet('transitions'), 'classes never use game questions');
   const s = S.newState(), names = ['easy', 'medium', 'hard', 'expert'];
   for (let level = 0; level < 4; level++) {
-    const used = [];
-    for (let i = 0; i < 120; i++) {
-      const id = S.pickGame(s, level, used, ['m'], '2027-01-20');
-      if (id.startsWith('gen:')) assert.match(id, /^gen:m:\d+$/); else { assert.equal(S.byId[id].level, names[level]); assert.ok(!used.includes(id), id); }
-      used.push(id);
-    }
-    // With nothing generated, old questions come back, but not the last few.
-    const again = S.pickGame(s, level, used, [], '2027-01-20');
-    assert.equal(S.byId[again].level, names[level]); assert.ok(!used.slice(-8).includes(again));
+    const all = S.gameQuestions.filter((q) => q.level === names[level]).length, used = [];
+    for (let i = 0; i < all; i++) { const id = S.pickGame(s, level, used, ['m']); assert.equal(S.byId[id].level, names[level]); assert.ok(!used.includes(id), id); used.push(id); }
+    // Used up: a generated one or an old one of the same level, never another level's.
+    for (let i = 0; i < 60; i++) { const id = S.pickGame(s, level, used, ['m']); if (!id.startsWith('gen:m:')) { assert.equal(S.byId[id].level, names[level]); assert.ok(!used.slice(-8).includes(id)); } }
+    assert.equal(S.byId[S.pickGame(s, level, used, [])].level, names[level]);
   }
-  s.answers['ii-ci-04'] = { right: false, date: '2027-01-01', tries: 1 }; s.flagged = S.gameQuestions.filter((q) => q.level === 'medium').map((q) => q.id);
-  assert.equal(S.pickGame(s, 1, [], [], '2027-01-20'), 'ii-ci-04');
 });
 test('history: capped, and rebuilt for old saves', () => {
   const s = S.newState();
-  for (let i = 0; i < 2020; i++) S.addLog(s, 'x' + i, '', i);
-  assert.equal(s.log.length, 2000); assert.equal(s.log.at(-1).what, 'x2019');
+  for (let i = 0; i < 5020; i++) S.addLog(s, 'x' + i, '', i);
+  assert.equal(s.log.length, 5000); assert.equal(s.log.at(-1).what, 'x5019');
   const old = S.newState(); delete old.log; old.done = [{ i: 0, date: '2026-12-28', right: 9, total: 12 }];
   assert.ok(S.validBackup(old)); assert.equal(S.clean(old).log[0].note, '9 of 12 correct'); assert.equal(old.log.length, 1);
 });

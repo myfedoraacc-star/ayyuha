@@ -1,5 +1,5 @@
 //! The screen: buttons, stone tray, roll animation and frame loop.
-use crate::{gfx::*, quiz, rules::*};
+use crate::{gfx::*, math::*, quiz, rules::*, scenes::{self, Stage}};
 use std::{cell::RefCell, f32::consts::TAU, rc::Rc};
 use wasm_bindgen::{prelude::*, JsCast};
 use web_sys::{Element, HtmlCanvasElement, HtmlElement, PointerEvent};
@@ -10,8 +10,10 @@ enum Phase { Idle, Charge, Show, Won, Crack }
 struct App {
     host: HtmlElement, page: js_sys::Object, gfx: Option<Gfx>, game: Game,
     phase: Phase, since: f64, now: f64, last: f64, got: usize, card: usize, fresh: bool, chain: u32, fused: bool, asked: bool, paused: bool,
-    open: Option<usize>, note: String, lit: f32, look: (f32, f32), drag: Option<(f32, f32)>, scale: f32, slow: f32, calm: bool, running: bool, muted: bool,
+    open: Option<usize>, note: String, lit: f32, look: (f32, f32), drag: Option<(f32, f32)>, scale: f32, slow: f32, fall: f32, tour: bool, calm: bool, running: bool, muted: bool,
 }
+/// Light groups on after `found` stones: all eleven at the full set.
+fn lit(found: usize) -> f32 { [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, N].iter().rposition(|n| found >= *n).unwrap_or(0) as f32 }
 type Shared = Rc<RefCell<App>>;
 
 fn css(c: [f32; 3]) -> String { format!("rgb({:.0} {:.0} {:.0})", c[0] * 255.0, c[1] * 255.0, c[2] * 255.0) }
@@ -37,7 +39,7 @@ impl App {
     /// Rain plays only while the campus is on screen. The page owns the recording.
     fn rain(&self) { call(&self.page, "rain", &[(self.running && !self.paused && !self.muted).into()]); }
     fn begin(&mut self, card: usize, fused: bool) {
-        self.card = card; self.got = self.game.cards[card].stone; self.fused = fused; self.asked = false; self.fresh = false; self.phase = Phase::Charge; self.since = self.now; self.open = None; self.note.clear();
+        self.card = card; self.got = self.game.cards[card].stone; self.fused = fused; self.asked = false; self.fresh = false; self.tour = false; self.phase = Phase::Charge; self.since = self.now; self.open = None; self.note.clear();
         self.save(); self.ui();
     }
     fn roll(&mut self, chain: u32) {
@@ -64,10 +66,14 @@ impl App {
             "close" => { self.open = None; self.ui(); }
             "fuse" if !self.busy() => { let ask = self.asker(); if let Some(card) = self.game.fuse(k, ask) { self.begin(card, true); } }
             "theme" if self.game.counts[k] > 0 => { self.game.theme = if self.game.theme == Some(k) { None } else { Some(k) }; self.save(); self.ui(); }
-            "sky" => match self.phase { Phase::Charge => self.since = -1e9, Phase::Show if self.chain == 0 && !self.asked => self.deal(), _ => {} },
+            "scene" if !self.busy() && self.game.counts[k] > 0 => { self.open = None; self.show_scene(k); }
+            "sky" => match self.phase { Phase::Won if self.tour => self.next_scene(), Phase::Won => { self.phase = Phase::Idle; self.fresh = false; self.ui(); } Phase::Charge => self.since = -1e9, Phase::Show if self.chain == 0 && !self.asked => self.deal(), _ => {} },
             _ => {}
         }
     }
+
+    fn show_scene(&mut self, stone: usize) { self.got = stone; self.fresh = false; self.phase = Phase::Won; self.since = self.now; self.ui(); }
+    fn next_scene(&mut self) { if self.got + 1 < N { self.show_scene(self.got + 1); } else { self.tour = false; self.phase = Phase::Idle; self.ui(); } }
 
     fn ui(&self) {
         let (g, found) = (&self.game, self.game.found());
@@ -75,13 +81,14 @@ impl App {
         let next = STORY.iter().find(|c| c.at > found).map(|c| format!("{} at {} stones", c.year, c.at)).unwrap_or("Every light is on".into());
         self.q(".g-story").set_inner_html(&format!("<strong>{}</strong><p>{}</p><small>{found} of {N} stones. {next}.</small>", ch.year, ch.text));
         self.q(".g-rolls").set_inner_html(&format!("<b>{}</b> {}{}<button class=\"g-mute\" data-g=\"sound\" id=\"g-mute\">Rain {}</button>", g.rolls, if g.rolls == 1 { "roll" } else { "rolls" }, if g.combo > 0 { format!("<small>{} right in a row{}</small>", g.combo, if g.luck() > 1.0 { format!("<br><mark>Luck x{}</mark>", g.luck()) } else { String::new() }) } else { String::new() }, if self.muted { "off" } else { "on" }));
+        let sure = PITY - g.dry.min(PITY - 1);
         let busy = self.busy(); let waiting = g.cards.iter().filter(|c| c.state != State::Solved).count();
         let bag = format!("<button class=\"btn\" data-g=\"bag\" id=\"g-bag\">Inventory{}</button>", if waiting > 0 { format!(" ({waiting})") } else { String::new() });
         self.q(".g-act").set_inner_html(&if g.rolls == 0 && !busy {
-            format!("<p class=\"g-empty\">No rolls left. Your next class gives {}.</p>{bag}<a class=\"btn\" href=\"#/\">Go to class</a>", ROLLS_FULL - g.debt)
+            format!("<p class=\"g-empty\">No rolls left. Come back tomorrow for {DAILY}, or take a class for {}.</p>{bag}<a class=\"btn\" href=\"#/\">Go to class</a>", ROLLS_FULL - g.debt)
         } else {
             let off = if busy { "disabled" } else { "" };
-            format!("<button class=\"btn primary big\" data-g=\"roll\" id=\"g-roll\" {off}>Roll</button>{}{bag}", if g.rolls > 1 || busy { format!("<button class=\"btn\" data-g=\"ten\" id=\"g-ten\" {off}>Roll {}</button>", g.rolls.clamp(2, 10)) } else { String::new() })
+            format!("<p class=\"g-sure\">{}</p><button class=\"btn primary big\" data-g=\"roll\" id=\"g-roll\" {off}>Roll</button>{}{bag}", if sure == 1 { "Next roll is rare for certain".to_string() } else { format!("Rare stone within {sure} rolls") }, if g.rolls > 1 || busy { format!("<button class=\"btn\" data-g=\"ten\" id=\"g-ten\" {off}>Roll {}</button>", g.rolls.clamp(2, 10)) } else { String::new() })
         });
         let luck = g.luck();
         self.q(".g-tray").set_inner_html(&STONES.iter().enumerate().map(|(i, s)| {
@@ -99,7 +106,8 @@ impl App {
                     format!("<button class=\"btn primary\" data-g=\"fuse\" data-k=\"{i}\">Fuse {FUSE} for a sealed {}</button><p>You still have to solve its question.</p>", STONES[i + 1].name)
                 } else { format!("<p>Fuse {FUSE} spares for a sealed {}. You need {} more.</p>", STONES[i + 1].name, FUSE + 1 - n) };
                 let theme = if n > 0 { format!("<button class=\"btn\" data-g=\"theme\" data-k=\"{i}\">{}</button>", if g.theme == Some(i) { "Stop using its color" } else { "Color my desktop" }) } else { String::new() };
-                format!("<h2>{}</h2><p>{}</p><p><strong>1 in {}</strong>, you have {n}. {} questions.</p>{fuse}{theme}<button class=\"btn quiet\" data-g=\"close\">Close</button>", s.name, if n > 0 { s.about } else { "You haven't won this one yet." }, one_in(i, luck), ["Easy", "Medium", "Hard", "Expert"][level(i)])
+                let scene = if n > 0 && i >= scenes::AMBER { format!("<button class=\"btn\" data-g=\"scene\" data-k=\"{i}\">Watch its scene</button>") } else { String::new() };
+                format!("<h2>{}</h2><p>{}</p><p><strong>1 in {}</strong>, you have {n}. {} questions.</p>{fuse}{scene}{theme}<button class=\"btn quiet\" data-g=\"close\">Close</button>", s.name, if n > 0 { s.about } else { "You haven't won this one yet." }, one_in(i, luck), ["Easy", "Medium", "Hard", "Expert"][level(i)])
             }
         });
         let _ = card.toggle_attribute_with_force("hidden", self.open.is_none());
@@ -108,6 +116,7 @@ impl App {
         let line = match self.phase {
             Phase::Show if self.fused => format!("Sealed. {} question", ["Easy", "Medium", "Hard", "Expert"][level(self.got)]),
             Phase::Show => format!("1 in {}. {} question", one_in(self.got, luck), ["Easy", "Medium", "Hard", "Expert"][level(self.got)]),
+            Phase::Won if self.tour => format!("1 in {}. Tap the campus for the next one", STONES[self.got].odds),
             Phase::Won => if self.fresh { "New stone. A light comes on".into() } else { "Yours".into() },
             Phase::Crack => "Cracked. Try it again tomorrow".into(),
             _ => String::new(),
@@ -130,19 +139,25 @@ impl App {
             Phase::Charge if age > self.build_up() => { self.phase = Phase::Show; self.since = self.now; self.ui(); }
             Phase::Show if self.chain > 0 && age > self.show_for() => { let c = self.chain - 1; if self.game.rolls == 0 { self.chain = 0; } else { self.roll(c); if c == 0 { self.fresh = true; } } }
             // One roll opens its question; a run of rolls ends in the inventory.
-            Phase::Show if !self.asked && age > 1.5 => if self.fresh && !self.fused { self.fresh = false; self.asked = true; self.phase = Phase::Idle; self.ui(); call(&self.page, "bag", &[]); } else { self.deal(); }
-            Phase::Won | Phase::Crack if age > 3.2 => { self.phase = Phase::Idle; self.fresh = false; self.ui(); }
+            Phase::Show if self.chain == 0 && !self.asked && age > 1.5 => if self.fresh && !self.fused { self.fresh = false; self.asked = true; self.phase = Phase::Idle; self.ui(); call(&self.page, "bag", &[]); } else { self.deal(); }
+            Phase::Won if self.tour && age > scenes::length(self.got) as f64 => self.next_scene(),
+            Phase::Won | Phase::Crack if age > if self.phase == Phase::Won && !self.calm { scenes::length(self.got) as f64 } else { 3.2 } => { self.phase = Phase::Idle; self.fresh = false; self.ui(); }
             _ => {}
         }
-        let found = self.game.found();
-        self.lit += (found as f32 - self.lit).clamp(-dt * 1.2, dt * 1.2);
+        // The campus has eleven groups of lights. They come on across the twenty-one stones.
+        let lights = lit(self.game.found());
+        self.lit += (lights - self.lit).clamp(-dt * 1.2, dt * 1.2);
 
         let t = self.now as f32; let age = (self.now - self.since) as f32;
+        let mut stage = Stage::new();
+        scenes::residents(&mut stage, &self.game.counts, if self.calm { 0.0 } else { t });
+        if !self.calm { match self.phase { Phase::Won => scenes::play(&mut stage, self.got, age, t), Phase::Charge => scenes::shaft(&mut stage, self.got, (age / self.build_up() as f32).clamp(0.0, 1.0).powi(2)), Phase::Show => scenes::shaft(&mut stage, self.got, (1.0 - age / 1.5).max(0.0)), _ => {} } }
+        self.fall += dt * stage.rain;
         let mut gems = vec![];
         for (i, s) in STONES.iter().enumerate() {
             if self.game.counts[i] == 0 { continue; }
             let a = TAU * i as f32 / N as f32;
-            gems.push(Gem { stone: i, m: place([2.45 * a.sin(), 0.98 + 0.05 * (t * 1.3 + a * 2.0).sin(), 2.45 * a.cos()], t * 0.5 + a, 0.0, 0.30), tint: s.color, glow: 1.3, alpha: 0.86 });
+            gems.push(Gem { stone: i, m: place([2.45 * a.sin(), 0.98 + 0.05 * (t * 1.3 + a * 2.0).sin(), 2.45 * a.cos()], t * 0.5 + a, 0.0, 0.25), tint: s.color, glow: 1.3, alpha: 0.86 });
         }
         let (mut charge, mut burst, mut flash, mut dof, mut tint) = (0.0, 1.0, 0.0, 0.55, self.theme());
         match self.phase {
@@ -166,19 +181,23 @@ impl App {
             }
             Phase::Idle => {}
         }
+        flash += stage.flash;
+        // Sharp all the way through a scene: it plays all over the campus.
+        if self.phase == Phase::Won && self.got >= scenes::AMBER && !self.calm { dof = 0.35; }
+        gems.append(&mut stage.gems);
         let sway = if self.calm { 0.0 } else { (t * 0.11).sin() * 0.16 };
-        let (yaw, pitch) = (self.look.0 + sway, self.look.1);
+        let (yaw, pitch) = (self.look.0 + sway + stage.yaw, self.look.1);
         let (w, h) = (self.host.client_width() as f32, self.host.client_height() as f32);
         if w < 2.0 || h < 2.0 { return; }
-        let near = if self.phase == Phase::Idle { 0.0 } else { 1.0 - (-age * 2.0).exp() } * if self.calm { 0.0 } else { 2.6 };
-        let r = if w < h { 14.0 } else { 13.5 } - near;
+        let near = if self.phase == Phase::Idle { 0.0 } else { 1.0 - (-age * 2.0).exp() } * if self.calm { 0.0 } else { 2.6 } - stage.back;
+        let r = if w < h { 14.5 } else { 14.2 } - near;
         let eye = [yaw.sin() * r * pitch.cos(), 2.6 + r * pitch.sin(), yaw.cos() * r * pitch.cos()];
-        let omen = if self.game.counts[10] > 0 { 2.0 } else if self.game.counts[9] > 0 { 1.0 } else { 0.0 };
+        let omen = if self.game.counts[scenes::ECLIPSE] > 0 && !(self.phase == Phase::Won && self.got == scenes::ECLIPSE) { 2.0 } else if self.game.counts[scenes::AURORA] > 0 && !(self.phase == Phase::Won && self.got == scenes::AURORA) { 1.0 } else { stage.omen };
         let theme = self.theme();
         let dpr = (window().device_pixel_ratio() as f32).min(1.6) * self.scale;
-        let look = [0.0, if w < h { 2.6 } else { 2.9 }, 0.0];
+        let look = [0.0, if w < h { 2.2 } else { 1.9 } + stage.up, 0.0];
         if let Some(gfx) = self.gfx.as_mut() {
-            gfx.draw(&Frame { t, eye, look, lit: self.lit, omen, theme, gems, charge, burst, tint, flash, dof }, (w * dpr) as i32, (h * dpr) as i32);
+            gfx.draw(&Frame { t, eye, look, lit: self.lit * stage.lights, omen, theme, gems, props: stage.props, rain: self.fall, charge, burst, tint, flash, dof }, (w * dpr) as i32, (h * dpr) as i32);
         }
     }
     fn theme(&self) -> [f32; 3] { self.game.theme.map_or([1.0, 0.80, 0.30], |i| STONES[i].color) }
@@ -199,7 +218,7 @@ impl Campus {
         let note = match &gfx { Err(e) => { web_error(e); "This browser can't show the 3D campus. You can still roll.".into() } Ok(_) => String::new() };
         let app: Shared = Rc::new(RefCell::new(App {
             host: host.clone(), page, gfx: gfx.ok(), game: Game::load(save).unwrap_or_default(), phase: Phase::Idle, since: 0.0, now: 0.0, last: 0.0, got: 0, card: 0, fresh: false, chain: 0, fused: false, asked: false, paused: false,
-            open: None, note, lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, calm, running: false, muted: false,
+            open: None, note, lit: 0.0, look: (0.0, 0.16), drag: None, scale: 1.0, slow: 17.0, fall: 0.0, tour: false, calm, running: false, muted: false,
         }));
         app.borrow().ui();
         let a = app.clone();
@@ -245,14 +264,15 @@ impl Campus {
         let _ = window().request_animation_frame(self.tick.borrow().as_ref().unwrap().as_ref().unchecked_ref());
     }
     /// `classes`: "0:0,1:1" (class:short). `missed`: "1:2" (finished week:missed classes).
-    pub fn sync(&self, classes: &str, missed: &str) {
+    pub fn sync(&self, classes: &str, missed: &str, day: u32) {
         let pairs = |s: &str| -> Vec<(u32, u32)> { s.split(',').filter_map(|p| { let (a, b) = p.split_once(':')?; Some((a.parse().ok()?, b.parse().ok()?)) }).collect() };
         let mut a = self.app.borrow_mut();
         let c: Vec<(u32, bool)> = pairs(classes).into_iter().map(|(i, s)| (i, s == 1)).collect();
         let before = a.game.clone();
-        let (won, lost) = a.game.sync(&c, &pairs(missed));
+        let (won, lost) = a.game.sync(&c, &pairs(missed)); let daily = a.game.visit(day);
         if a.game == before { return; }
-        a.note = match (won, lost) { (0, 0) => "You owe rolls for a missed class.".into(), (w, 0) => format!("Class attended: {w} rolls"), (0, l) => format!("Missed class: {l} rolls lost"), (w, l) => format!("{w} rolls earned, {l} lost for missed classes") };
+        a.note = match (won, lost) { (0, 0) if daily > 0 => format!("Welcome back: {daily} rolls for today"), (0, 0) => "You owe rolls for a missed class.".into(), (w, 0) => format!("Class attended: {w} rolls"), (0, l) => format!("Missed class: {l} rolls lost"), (w, l) => format!("{w} rolls earned, {l} lost for missed classes") };
+        if daily > 0 && (won, lost) != (0, 0) { a.note += &format!(", and {daily} for today"); }
         a.save(); a.ui();
     }
     pub fn load(&self, save: &str) { let mut a = self.app.borrow_mut(); a.game = Game::load(save).unwrap_or_default(); a.phase = Phase::Idle; a.chain = 0; a.open = None; a.ui(); }
@@ -278,6 +298,8 @@ impl Campus {
     pub fn question(&self, name: &str, seed: u32) -> Option<String> { quiz::make(name, seed).map(|i| quiz::json(&format!("gen:{name}:{seed}"), name, &i)) }
     /// Generator names for a level.
     pub fn makers(&self, level: usize) -> Vec<JsValue> { quiz::MAKERS.iter().filter(|k| k.1 == level).map(|k| k.0.into()).collect() }
+    /// Every unlock scene in turn, for the preview.
+    pub fn tour(&self) { let mut a = self.app.borrow_mut(); a.tour = true; a.chain = 0; a.open = None; a.show_scene(scenes::AMBER); }
     /// For trying the game out in the preview.
     pub fn give(&self, n: u32) { let mut a = self.app.borrow_mut(); a.game.rolls += n; a.save(); a.ui(); }
 }

@@ -9,7 +9,7 @@ const paint = () => (deal ? drawDeal() : render());
 const dayNumber = () => SAT.daysBetween(SAT.START, today()) + 1000;
 const LEVELS = ['Easy', 'Medium', 'Hard', 'Expert'], SEALED = 0, CRACKED = 1, SOLVED = 2;
 
-const campusView = () => shell(`<h1>Campus</h1><div id="game-slot"></div>${window.EMBED ? '<p class="test-row"><button class="btn" data-act="test-rolls">Give me 20 test rolls</button> <span class="muted">Preview only. On your site, rolls come from classes.</span></p>' : ''}`, '#/campus');
+const campusView = () => shell(`<h1>Campus</h1><div id="game-slot"></div>${window.EMBED ? '<p class="test-row"><button class="btn" data-act="test-rolls">Give me 20 test rolls</button> <button class="btn" data-act="tour">Watch every unlock scene</button> <span class="muted">Preview only.</span></p>' : ''}`, '#/campus');
 const paintDesk = () => document.documentElement.style.setProperty('--desk', state.game?.desk || '');
 
 const cards = () => game.cards().map((t, k) => { const [stone, st, day, risked, ...q] = t.split(','); return { k, stone: +stone, state: +st, day: +day, risked: risked === '1', q: q.join(',') }; });
@@ -40,10 +40,10 @@ function setRain(on) {
 async function loadGame() {
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'campus/campus.js'; s.onload = ok; s.onerror = () => no(new Error('campus.js')); document.head.append(s); });
   await wasm_bindgen({ module_or_path: window.CAMPUS_WASM ? await window.CAMPUS_WASM() : 'campus/campus_bg.wasm' });
-  const used = () => (state.game?.save || '').split('|').slice(9).join('|').split(';').map((c) => c.split(',').slice(4).join(',')).filter(Boolean);
+  const used = () => ((state.game?.save || '').split('|')[9] || '').split(';').map((c) => c.split(',').slice(4).join(',')).filter(Boolean);
   game = new wasm_bindgen.Campus(gameHost, state.game?.save || '', {
     save: (text, desk) => { state.game = { save: text, desk }; save(); paintDesk(); },
-    pick: (stone, level) => { const s = names[stone]; SAT.addLog(state, `Found a sealed ${s.name}`, `1 in ${s.odds}, ${LEVELS[level].toLowerCase()} question`); return SAT.pickGame(state, level, used(), makers[Math.min(level, 2)], today()); },
+    pick: (stone, level) => { const s = names[stone]; SAT.addLog(state, `Found a sealed ${s.name}`, `1 in ${s.odds}, ${LEVELS[level].toLowerCase()} question`); return SAT.pickGame(state, level, used(), makers[Math.min(level, 2)]); },
     rain: setRain,
     // The game is mid-step when it calls these, so answer after it has finished.
     deal: (k) => setTimeout(openCard, 0, k),
@@ -62,7 +62,7 @@ async function mountGame() {
     try { await (gameLoading = gameLoading || loadGame()); }
     catch (e) { console.warn(e); gameLoading = null; game = null; gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
   }
-  game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join());
+  game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join(), dayNumber());
   if (gameHost.isConnected && !dealOpen()) game.resume();
 }
 
@@ -125,7 +125,7 @@ function openBag() {
 }
 
 const DEAL = {
-  'test-rolls': () => game?.give(20),
+  'test-rolls': () => game?.give(20), tour: () => game?.tour(),
   'deal-open': (e, d) => openCard(+d.k), 'deal-next': (e, d) => openCard(+d.k), 'deal-bag': () => openBag(),
   // Leaving after an answer still plays its result on the campus.
   'deal-close': () => closeDeal(deal && deal.right !== null ? (deal.right ? 1 : 2) : 0),
