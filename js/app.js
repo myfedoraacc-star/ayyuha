@@ -1,9 +1,18 @@
 // State, pages, routing and events.
 const KEY = 'ayyuha-sat';
 let saveFailed = false;
-const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return SAT.validBackup(s) ? SAT.clean(s) : SAT.newState(); } catch { return SAT.newState(); } };
+const load = () => {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const s = JSON.parse(raw);
+    if (SAT.validBackup(s)) return SAT.clean(s);
+  } catch { /* kept below */ }
+  try { if (raw) localStorage.setItem(KEY + '-damaged', raw); } catch { /* no room */ }   // never lost to a blank save
+  return SAT.newState();
+};
 let state = load();
-const startedEmpty = !state.at && !state.done.length && !Object.keys(state.answers).length && !state.game;
+let startedEmpty = !state.at && !state.done.length && !Object.keys(state.answers).length && !state.game;
 const save = () => {
   state.at = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = !cloud.doc; }
@@ -13,40 +22,46 @@ const adopt = (s) => { state = SAT.clean(s); paintDesk(); game?.load(state.game?
 // In the Claude preview the viewer's own private store keeps a second copy, shared by their devices.
 const cloud = {
   doc: null, timer: null, busy: false,
-  known: state.at,   // the newest save this device has seen; anything later in the store came from another device
+  known: 0,   // time of the save this browser and the account last agreed on
   async start() {
+    try { this.known = +localStorage.getItem(KEY + '-synced') || 0; } catch { /* treat as never synced */ }
     const [db, user] = await Promise.all([window.claude?.use('db'), window.claude?.use('user')]);
     const id = db && user && await user.id();
     if (!id) return;
-    const doc = db.doc(`data/users/${id}/save`);
-    await this.pull(doc);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.pull(doc).catch((e) => console.warn(e)); });
+    if (!startedEmpty) state.at ||= 1;   // progress from before saves had a time still has to be copied
+    this.doc = db.doc(`data/users/${id}/save`);
+    document.addEventListener('visibilitychange', () => this.sync());   // leaving: save now; coming back: catch up
+    await this.sync();
   },
-  async pull(doc) {
-    const snap = await doc.get();
-    let theirs = null;
-    try { theirs = snap.exists ? JSON.parse(snap.data().text) : null; } catch { /* unreadable: keep ours */ }
-    if (!theirs && snap.metadata?.fromCache) return;   // no real answer, so never overwrite what may be there
-    this.doc = doc;
-    if (SAT.validBackup(theirs) && (theirs.at || 0) > this.known) {
-      clearTimeout(this.timer); this.timer = null;
-      this.known = theirs.at;
-      try { if (!startedEmpty) localStorage.setItem(KEY + '-before', JSON.stringify(state)); } catch { /* no room for a spare copy */ }
-      adopt(theirs);
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* the cloud copy is safe */ }
-    } else if (!theirs ? !startedEmpty || state.at : state.at > (theirs.at || 0)) save();
-    if (saveFailed) { saveFailed = false; render(); }
+  agree(at) { this.known = at; try { localStorage.setItem(KEY + '-synced', at); } catch { /* the next sync merges, which is safe */ } },
+  // Always reads before it writes, so another device's work is merged and never overwritten.
+  async sync() {
+    if (!this.doc) return;
+    if (this.busy) return this.push();
+    clearTimeout(this.timer); this.timer = null; this.busy = true;
+    try {
+      const snap = await this.doc.get();
+      if (!snap.exists && snap.metadata?.fromCache) throw new Error('No answer from the account yet');
+      const theirs = snap.exists ? JSON.parse(snap.data().text) : null;
+      if (theirs && !SAT.validBackup(theirs)) throw new Error('The account copy is not readable, so it is left alone');
+      if (theirs && theirs.at > this.known) {
+        const ours = state, mixed = ours.at > this.known;
+        SAT.clean(theirs);
+        const next = !mixed ? theirs : startedEmpty || theirs.at > ours.at ? SAT.merge(theirs, ours) : SAT.merge(ours, theirs);
+        next.settings.desmos = ours.settings.desmos;
+        if (mixed) next.at = Date.now();
+        adopt(next);
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* the account has it */ }
+        this.agree(theirs.at);
+      }
+      startedEmpty = false;
+      const at = state.at;
+      if (at > this.known) { await this.doc.set({ text: SAT.portable(state) }); this.agree(at); }
+      if (saveFailed) { saveFailed = false; render(); }
+    } catch (e) { console.warn(e); this.push(15000); }
+    this.busy = false;
   },
-  push() {
-    if (!this.doc || this.timer) return;
-    this.timer = setTimeout(async () => {
-      this.timer = null;
-      if (this.busy) return this.push();
-      this.busy = true; this.known = state.at;
-      try { await this.doc.set({ text: JSON.stringify(state) }); } catch (e) { console.warn(e); }
-      this.busy = false;
-    }, 1500);
-  },
+  push(wait = 1500) { if (this.doc) this.timer ||= setTimeout(() => { this.timer = null; this.sync(); }, wait); },
 };
 const today = () => SAT.dateKey(new Date());
 // window.EMBED is set in the Claude preview, where the frame owns the address and blocks downloads and Desmos.
@@ -200,8 +215,8 @@ function settingsView() {
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
     <fieldset class="days"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
     <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
-    ${window.EMBED ? '<p class="muted">The built-in calculator and backup files work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
-    <section><h2>Backup</h2><p>Your progress saves in this browser by itself. Download a copy each week, or to move to another device.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
+    ${window.EMBED ? '<p class="muted">The built-in calculator and backup files work on the hosted site.</p>' : `<section><h2>Desmos calculator</h2><p>Get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" type="password" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
+    <section><h2>Backup</h2><p>Your progress saves in this browser by itself. Download a copy each week, or to move to another device. Your Desmos key is never in it.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
     <section><h2>Credits</h2><p>Rain recording by <a href="https://freesound.org/people/alex36917/sounds/524605/" target="_blank" rel="noopener">alex36917</a>, edited by Porrumentzio for <a href="https://github.com/rafaelmardojai/blanket" target="_blank" rel="noopener">Blanket</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a>. Shortened and looped here.</p></section>
     ${state.flagged.length ? `<section><h2>Reported questions</h2><p>These are left out of your classes. Send the IDs to Claude to get them fixed.</p><ul class="log">${state.flagged.map((id) => `<li><code>${esc(id)}</code><button class="link" data-act="flag" data-id="${esc(id)}">Put back</button></li>`).join('')}</ul></section>` : ''}`, '#/settings');
 }
@@ -262,7 +277,7 @@ const ACTIONS = {
   'out-del': (e, d) => { state.session.out.misses.splice(+d.k, 1); save(); render(); },
   'outside-del': (e, d) => { state.outside.splice(+d.k, 1); save(); render(); },
   'drive-del': (e, d) => { delete state.settings.drive[d.id]; save(); render(); },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })); a.download = `ayyuha-sat-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([SAT.portable(state)], { type: 'application/json' })); a.download = `ayyuha-sat-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
 };
 document.addEventListener('click', (e) => {
   const a = window.EMBED && e.target.closest('a[href^="#/"]');
@@ -280,7 +295,7 @@ document.addEventListener('change', async (e) => {
     let b = null;
     try { b = JSON.parse(await e.target.files[0].text()); } catch { /* handled below */ }
     if (!SAT.validBackup(b)) document.getElementById('set-msg').textContent = 'That file is not a backup from this site. Nothing was changed.';
-    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { adopt(b); save(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
+    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { b.settings.desmos ||= state.settings.desmos; adopt(b); save(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
     e.target.value = '';
   }
 });

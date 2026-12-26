@@ -118,7 +118,7 @@ SAT.isRight = (q, given) => {
 
 SAT.addLog = (state, what, note = '', t = Date.now()) => {
   state.log.push({ t, what, note });
-  if (state.log.length > 500) state.log.splice(0, state.log.length - 500);
+  if (state.log.length > 2000) state.log.splice(0, state.log.length - 2000);   // far more than one course makes
 };
 
 // A missed question leaves the log after two right answers in a row.
@@ -173,6 +173,23 @@ SAT.seconds = (ids) => Math.round(ids.reduce((t, id) => t + (SAT.isMath(SAT.byId
 SAT.isMath = (q) => SAT.courses[SAT.units[q.skill].course].section === 'Math';
 
 SAT.score = (d) => (d.scores ? `${d.scores[0] + d.scores[1]}: ${d.scores[0]} Reading and Writing, ${d.scores[1]} Math` : d.total ? `${d.right} of ${d.total} correct${d.short ? ', short class' : ''}` : 'Done');
+
+// What may leave this browser, in a backup file or the account copy: everything except the Desmos key.
+SAT.portable = (s) => JSON.stringify({ ...s, settings: { ...s.settings, desmos: '' } });
+// Two copies that both moved on: keep the work in either. `base` decides settings and the game.
+SAT.merge = (base, other) => {
+  const union = (k, key) => [...new Map([...other[k], ...base[k]].map((x) => [key(x), x])).values()];
+  const m = { ...base, answers: { ...other.answers }, misses: { ...other.misses, ...base.misses } };
+  for (const [id, a] of Object.entries(base.answers)) if (!(m.answers[id]?.tries > a.tries)) m.answers[id] = a;
+  m.done = union('done', (d) => `${d.i} ${d.date}`).sort((a, b) => a.date.localeCompare(b.date));
+  m.log = union('log', (e) => `${e.t} ${e.what}`).sort((a, b) => a.t - b.t);
+  m.outside = union('outside', JSON.stringify); m.flagged = union('flagged', JSON.stringify);
+  m.settings = { ...base.settings, drive: { ...other.settings.drive, ...base.settings.drive } };
+  m.game = base.game || other.game;
+  const s = other.session;
+  if (!m.session && s && !(s.i !== null && m.done.some((d) => d.i === s.i))) m.session = s;
+  return m;
+};
 
 SAT.validBackup = (s) =>
   !!s && s.v === 1 && Array.isArray(s.done) && Array.isArray(s.outside) && Array.isArray(s.flagged) &&

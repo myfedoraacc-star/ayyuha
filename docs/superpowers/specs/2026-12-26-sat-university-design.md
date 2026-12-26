@@ -103,4 +103,6 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - Sound: one real rain recording, no generated sounds. Silent on question cards and off the page; the choice is remembered.
 - History: every class, practice set, found, won and cracked stone, with times. In Claude, saves also go to the
   viewer's private store, so they follow the account.
+- Saves: the Desmos key never leaves the browser, not in backups and not in the account copy. Two devices that both
+  moved on are merged. An unreadable save is kept, never overwritten.
 - Depth: carved models in Sculta, moon shadows, corner shading, and brick, block, slate and wood surfaces.

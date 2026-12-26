@@ -106,8 +106,21 @@ test('game questions are well formed and picked by level', () => {
 });
 test('history: capped, and rebuilt for old saves', () => {
   const s = S.newState();
-  for (let i = 0; i < 520; i++) S.addLog(s, 'x' + i, '', i);
-  assert.equal(s.log.length, 500); assert.equal(s.log.at(-1).what, 'x519');
+  for (let i = 0; i < 2020; i++) S.addLog(s, 'x' + i, '', i);
+  assert.equal(s.log.length, 2000); assert.equal(s.log.at(-1).what, 'x2019');
   const old = S.newState(); delete old.log; old.done = [{ i: 0, date: '2026-12-28', right: 9, total: 12 }];
   assert.ok(S.validBackup(old)); assert.equal(S.clean(old).log[0].note, '9 of 12 correct'); assert.equal(old.log.length, 1);
+});
+
+test('the Desmos key never leaves, and merging loses no work', () => {
+  const a = S.newState(), b = S.newState();
+  a.settings.desmos = 'KEY123'; assert.ok(!S.portable(a).includes('KEY123')); assert.equal(a.settings.desmos, 'KEY123');
+  a.done = [{ i: 0, date: '2026-12-28' }, { i: 1, date: '2026-12-29' }]; b.done = [{ i: 0, date: '2026-12-28' }, { i: 2, date: '2026-12-30' }];
+  S.addLog(a, 'both', '', 1); S.addLog(b, 'both', '', 1); S.addLog(a, 'a', '', 3); S.addLog(b, 'b', '', 2);
+  a.answers = { x: { tries: 2 }, y: { tries: 1 } }; b.answers = { x: { tries: 1 }, z: { tries: 1 } };
+  b.game = { save: 'g' }; b.session = { i: 1 };
+  const m = S.merge(a, b);
+  assert.deepEqual(m.done.map((d) => d.i), [0, 1, 2]); assert.deepEqual(m.log.map((e) => e.what), ['both', 'b', 'a']);
+  assert.equal(m.answers.x.tries, 2); assert.ok(m.answers.y && m.answers.z); assert.equal(m.game.save, 'g'); assert.equal(m.session, null);
+  assert.equal(b.done.length, 2);
 });
