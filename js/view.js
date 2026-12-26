@@ -21,12 +21,15 @@ const ICONS = {
   out: '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/>',
   check: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
   flag: '<path d="M6 21V4h12l-3 4.500L18 13H6"/>',
-  close: '<path d="m5 5 14 14M19 5 5 19"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  home: '<path d="M4 11.500 12 4.500l8 7V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z"/>',
+  search: '<path d="M4 6.500h16M4 12h6M4 17.500h5"/><circle cx="15.500" cy="14.500" r="3.700"/><path d="m18.300 17.300 2.700 2.700"/>',
+  map: '<path d="M9 5 3.500 7v12L9 17l6 2 5.500-2V5L15 7zM9 5v12M15 7v12"/>',
+  gem: '<path d="M7.500 4.500h9L21 10l-9 10L3 10zM3 10h18M9 10l3 10 3-10-3-5.500z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.200M12 18.300v2.200M3.500 12h2.200M18.300 12h2.200M6 6l1.600 1.600M16.400 16.400 18 18M18 6l-1.600 1.600M7.600 16.400 6 18"/><circle cx="12" cy="12" r="6.300"/>',
 };
-// Desktop-style icons: yellow folder, or a sheet of paper with a small glyph.
-const art = (n) => `<svg class="art" viewBox="0 0 48 48" aria-hidden="true">${n === 'folder'
-  ? '<path d="M4 11a3 3 0 0 1 3-3h11l4 5h19a3 3 0 0 1 3 3v6H4z" fill="#d9a300" stroke="#8a6800"/><path d="M4 18h40v19a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ffd93b" stroke="#8a6800"/><path d="M4 18.500h40" stroke="#fff0a8"/>'
-  : `<path d="M10 4h20l9 9v31H10z" fill="#fff" stroke="#868d94" stroke-width="1.5"/><path d="M30 4v9h9z" fill="#ffd93b" stroke="#868d94" stroke-width="1.5"/><g transform="translate(14.5 19) scale(.82)" fill="none" stroke="#1b5680" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${n === 'file' ? '<path d="M2 4h19M2 10h19M2 16h19M2 22h11"/>' : ICONS[n]}</g>`}</svg>`;
+// Rounded app-style icon: yellow for folders, grey for the rest.
+const art = (n) => `<svg class="art" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="17" fill="${n === 'folder' ? '#ffd93b' : '#e6e7ea'}"/><g transform="translate(12 12)" fill="none" stroke="#1b1d1f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</g></svg>`;
 const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 const figure = (f) => {

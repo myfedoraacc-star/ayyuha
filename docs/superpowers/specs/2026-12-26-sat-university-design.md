@@ -32,8 +32,9 @@ Minimum day: 5 questions plus their review, recorded as "short".
 Default 4 classes a week (owner can change).
 
 ## Look
-Inspired by the XFCE desktop: top panel with clock, grey window frames, a places
-sidebar and yellow folders. Yellow marks what matters: next step, selection, key idea.
+Adapted from One UI (OneUIProject/oneui-design, MIT): soft grey page, borderless white cards with 26px
+corners, grouped lists, a side menu, pill buttons and switches. Yellow replaces its blue and marks what matters:
+next step, selection, key idea. Phones get the menu behind a button.
 Exam screen follows the digital test's working layout so test day is familiar.
 Own name, colours and type; no College Board logo, branding or pixel copy.
 Design work uses the ui-ux-pro-max, frontend-design and ui-design-review skills.
@@ -97,7 +98,7 @@ To check at build time: calculator embedding terms (Desmos may need a key).
 - Questions are original or generated. The @satashkent books were not used: they say they contain
   real SAT exam questions and are not affiliated with College Board.
 - Each stone lights part of the campus; the story runs First year to Graduate. A stone can
-  colour the campus and the desktop.
+  colour the campus and the card on Today.
 - Visual rules from the owner: procedural models, emissive light, particles, reflections,
   translucency, depth of field.
 - Rust for the game only; the study site stays as it is.

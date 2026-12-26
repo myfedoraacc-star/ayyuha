@@ -105,7 +105,7 @@ impl App {
                 let fuse = if i + 1 == N { "<p>The rarest stone. It can't be fused.</p>".into() } else if g.can_fuse(i) {
                     format!("<button class=\"btn primary\" data-g=\"fuse\" data-k=\"{i}\">Fuse {FUSE} for a sealed {}</button><p>You still have to solve its question.</p>", STONES[i + 1].name)
                 } else { format!("<p>Fuse {FUSE} spares for a sealed {}. You need {} more.</p>", STONES[i + 1].name, FUSE + 1 - n) };
-                let theme = if n > 0 { format!("<button class=\"btn\" data-g=\"theme\" data-k=\"{i}\">{}</button>", if g.theme == Some(i) { "Stop using its color" } else { "Color my desktop" }) } else { String::new() };
+                let theme = if n > 0 { format!("<button class=\"btn\" data-g=\"theme\" data-k=\"{i}\">{}</button>", if g.theme == Some(i) { "Stop using its color" } else { "Use its color on Today" }) } else { String::new() };
                 let scene = if n > 0 && i >= scenes::AMBER { format!("<button class=\"btn\" data-g=\"scene\" data-k=\"{i}\">Watch its scene</button>") } else { String::new() };
                 format!("<h2>{}</h2><p>{}</p><p><strong>1 in {}</strong>, you have {n}. {} questions.</p>{fuse}{scene}{theme}<button class=\"btn quiet\" data-g=\"close\">Close</button>", s.name, if n > 0 { s.about } else { "You haven't won this one yet." }, one_in(i, luck), ["Easy", "Medium", "Hard", "Expert"][level(i)])
             }

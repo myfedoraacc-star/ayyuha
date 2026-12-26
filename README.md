@@ -27,6 +27,8 @@ stones have their own unlock scene, and students, a whale, a fox and an owl move
 - `game/build.sh`: runs the tests and rebuilds `campus/`.
 
 Not affiliated with College Board. SAT is a trademark of College Board.
+Look: adapted from github.com/OneUIProject/oneui-design (MIT, Copyright (c) 2022 Yanndroid & BlackMesa123):
+card corners, grouped lists, side menu, pill buttons and switches. No fonts, icons or images were copied.
 Rain: "Rain" by alex36917 (freesound.org/s/524605), edited by Porrumentzio for
 github.com/rafaelmardojai/blanket, CC BY; shortened and looped here.
 Fonts and KaTeX are under their own licenses in `vendor/`.
