@@ -176,8 +176,8 @@ function finish() {
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
-  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'}</p>` : ''}
-    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions"><a class="btn primary big" href="#/">Back to Today</a></div>`, '');
+  return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 10 : 20} rolls</mark> are waiting on your campus.</p>` : ''}
+    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
 }
 
 // Highlighter: select passage text, press Highlight (or H). Click a highlight to remove it.

@@ -30,6 +30,12 @@ test('attendance: present, short, missed, made up, early start', () => {
   assert.deepEqual(S.attendance(s, 1, '2027-01-01').map((a) => a.status), ['present', 'short', 'present', 'upcoming']);
   assert.equal(S.behind(S.newState(), '2026-12-28'), 0); assert.equal(S.behind(S.newState(), '2026-12-30'), 2);
 });
+test('the game only counts misses once a week is over', () => {
+  const s = S.newState();
+  s.done = [{ i: 0, date: '2026-12-28' }, { i: 1, date: '2026-12-30' }];
+  assert.deepEqual(S.missedWeeks(s, '2027-01-03'), []);
+  assert.deepEqual(S.missedWeeks(s, '2027-01-04'), [[1, 2]]);
+});
 test('every site class gets 3 warm-ups and 12 different questions; short gets 5', () => {
   const s = S.newState();
   for (const c of S.plan.filter((c) => S.kind(c) === 'set')) {

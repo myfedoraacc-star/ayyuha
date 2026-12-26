@@ -22,7 +22,7 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/settings', 'Settings']];
+const NAV = [['#/', 'Today'], ['#/courses', 'Courses'], ['#/roadmap', 'Roadmap'], ['#/errors', 'Error log'], ['#/campus', 'Campus'], ['#/settings', 'Settings']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // Each page is a window. Its heading becomes the title bar, except on Today, where the class name is the headline.
 const shell = (body, at, side = '') => {
@@ -140,6 +140,30 @@ function errorsView() {
     ${state.outside.length ? `<h2>From official practice</h2><ul class="log">${state.outside.map((m, k) => `<li><div><strong>${esc(m.ref)}</strong><p>${m.unit && SAT.units[m.unit] ? esc(SAT.units[m.unit].name) : 'Practice test'}</p></div><span class="info">${esc(m.reason)}<br><button class="link" data-act="outside-del" data-k="${k}">Remove, I can solve it now</button></span></li>`).join('')}</ul>` : ''}`, '#/errors');
 }
 
+// The game (Rust, in game/) draws into its own element, which moves in and out of the page.
+const gameHost = document.createElement('div');
+gameHost.id = 'game';
+let game = null, gameLoading = null;
+const campusView = () => shell(`<h1>Campus</h1><div id="game-slot"></div>${window.EMBED ? '<p class="test-row"><button class="btn" data-act="test-rolls">Give me 20 test rolls</button> <span class="muted">Preview only. On your site, rolls come from classes.</span></p>' : ''}`, '#/campus');
+const paintDesk = () => document.documentElement.style.setProperty('--desk', state.game?.desk || '');
+async function loadGame() {
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'campus/campus.js'; s.onload = ok; s.onerror = () => no(new Error('campus.js')); document.head.append(s); });
+  await wasm_bindgen({ module_or_path: window.CAMPUS_WASM ? await window.CAMPUS_WASM() : 'campus/campus_bg.wasm' });
+  game = new wasm_bindgen.Campus(gameHost, state.game?.save || '', (text, desk) => { state.game = { save: text, desk }; save(); paintDesk(); });
+}
+async function mountGame() {
+  const slot = document.getElementById('game-slot');
+  if (!slot) return;
+  slot.append(gameHost);
+  if (!game) {
+    gameHost.innerHTML = '<p class="g-load">Loading your campus</p>';
+    try { await (gameLoading = gameLoading || loadGame()); }
+    catch (e) { console.warn(e); gameLoading = null; gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
+  }
+  game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join());
+  if (gameHost.isConnected) game.resume();
+}
+
 function settingsView() {
   const st = state.settings;
   return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
@@ -157,7 +181,7 @@ function render() {
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'settings' ? settingsView() : missing();
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? errorsView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
   paintHighlights();
   typeset(app);
@@ -165,10 +189,12 @@ function render() {
   if (keep && key === lastView) document.getElementById(keep)?.focus({ preventScroll: true });
   if (p[0] !== 'class') closeCalc();
   lastView = key;
+  mountGame();
   syncTimer();
 }
 
 const ACTIONS = {
+  'test-rolls': () => game?.give(20),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
   abandon: () => ask('Discard this class and its answers?', 'Discard', () => { state.session = null; save(); render(); }),
@@ -220,7 +246,7 @@ document.addEventListener('change', async (e) => {
     let b = null;
     try { b = JSON.parse(await e.target.files[0].text()); } catch { /* handled below */ }
     if (!SAT.validBackup(b)) document.getElementById('set-msg').textContent = 'That file is not a backup from this site. Nothing was changed.';
-    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { state = SAT.clean(b); save(); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
+    else ask('Replace the progress in this browser with the backup?', 'Replace', () => { state = SAT.clean(b); save(); paintDesk(); game?.load(state.game?.save || ''); render(); document.getElementById('set-msg').textContent = 'Backup restored.'; });
     e.target.value = '';
   }
 });
@@ -251,7 +277,8 @@ document.addEventListener('selectionchange', showHlButton);
 // Keep the selection when the button is pressed.
 hlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
 hlBtn.addEventListener('mousedown', (e) => e.preventDefault());
-addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); paintDesk(); game?.load(state.game?.save || ''); render(); } });
 if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clockText(); }, 10000);
+paintDesk();
 render();

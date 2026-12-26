@@ -71,6 +71,15 @@ SAT.attendance = (state, week, today) => {
     status: s.done ? (s.done.short ? 'short' : 'present') : s.date < today ? 'missed' : s.date === today ? 'today' : 'upcoming',
   }));
 };
+// Missed classes in weeks that are over, for the game. A make-up class in the same week clears a miss.
+SAT.missedWeeks = (state, today) => {
+  const out = [];
+  for (let w = 1; w <= 10 && SAT.addDays(SAT.START, w * 7) <= today; w++) {
+    const n = SAT.attendance(state, w, today).filter((a) => a.status === 'missed').length;
+    if (n) out.push([w, n]);
+  }
+  return out;
+};
 SAT.weekOf = (key) => Math.min(10, Math.max(1, Math.floor(SAT.daysBetween(SAT.START, key) / 7) + 1));
 
 SAT.toNumber = (s) => {

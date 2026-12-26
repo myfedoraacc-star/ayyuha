@@ -83,3 +83,16 @@ To check at build time: calculator embedding terms (Desmos may need a key).
   difficulty), links there, and records the score and misses in the error log.
   The owner can keep their own PDF exports in the unit's Drive folder.
 - **Calculator:** embed Desmos with the owner's own API key (desmos.com/my-api).
+
+## Campus game (26 Dec)
+- Collect 11 stones by random rolls, from 1 in 4 to 1 in 1000. Printed odds are exact.
+- 20 rolls per class, 10 per short class, 10 to start. Scores never matter, only showing up.
+- A missed class costs 10 rolls once its week is over; a make-up in the same week cancels it.
+  Unpaid cost carries over, capped at 10. Stones are never taken.
+- Fuse 3 spares into 1 of the next stone. Simulated with full attendance and fusing:
+  96% finish the set by class 39.
+- Each stone lights part of the campus; the story runs First year to Graduate. A stone can
+  colour the campus and the desktop.
+- Visual rules from the owner: procedural models, emissive light, particles, reflections,
+  translucency, depth of field.
+- Rust for the game only; the study site stays as it is.

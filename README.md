@@ -12,5 +12,14 @@ Progress is stored in the browser; use Settings > Backup to move or keep it.
 - `node --test tests/*.test.js` checks the logic and the banks;
   `python3 tools/check_algebra.py` recomputes every algebra answer.
 
+## Campus game
+
+`game/` is a Rust game (WebGL 2, no engine) compiled to `campus/`. Classes earn
+rolls; rolls find eleven stones; each stone lights part of the campus.
+
+- `game/src/rules.rs`: odds, rewards and penalties, with tests. The odds shown are the real odds.
+- `game/models/`: Sculta scripts for the 3D models. `python3 game/models/build.py <sculta cli>` rebuilds them.
+- `game/build.sh`: runs the tests and rebuilds `campus/`.
+
 Not affiliated with College Board. SAT is a trademark of College Board.
 Fonts and KaTeX are under their own licenses in `vendor/`.
