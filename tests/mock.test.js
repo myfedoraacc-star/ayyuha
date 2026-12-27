@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-global.SAT = require('../js/core.js'); require('../js/data/plan.js'); require('../js/data/mock-1.js');
+global.SAT = require('../js/core.js'); require('../js/data/plan.js'); for (let n = 1; n <= 9; n++) require(`../js/data/mock-${n}.js`);
 const S = global.SAT, T = 1e12, MIN = 60e3, DAY = '2027-01-03';
 const begin = () => { const s = S.newState(); S.startMock(s, 1, 'Me', 'g', T); return s; };
 const tally = (ids) => ids.map((id) => S.byId[id].skill).sort().join();

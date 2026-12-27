@@ -17,4 +17,4 @@
 
 **Data.** `js/data/mock-N.js`. Questions stay out of the bank until that mock is over, then join it, so misses reach the Trap Museum.
 
-**Checks.** Math answers recomputed by `tools/check_mocks.py`; every question solved again by a reader who has not seen the key; blueprint, timing, exits and voiding in `tests/mock.test.js`.
+**Checks.** Mock 1's Math answers recomputed by `tools/check_mocks.py`, the others computed and tested by the program that wrote them; every question solved again by a reader who has not seen the key; blueprint, timing, exits and voiding in `tests/mock.test.js`.

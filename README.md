@@ -52,7 +52,8 @@ and every exit is counted; the third voids the mock. The score is an estimate (`
 
 - `js/data/mock-N.js`: the questions. **Spoilers.** They join the question bank once that mock is over. Add each new file to `index.html` and `sw.js`.
 - `js/core.js` (`SAT.MODULES` to `SAT.mockCost`): the rules. `js/mock.js`: the agreement, the test and the report.
-- `python3 tools/check_mocks.py` works out every Math answer again (needs sympy).
+- Checks: every question was solved again by a reader without the key. `python3 tools/check_mocks.py` also works out mock 1's Math again (needs sympy).
+  Math in mocks 2 to 9 comes from 136 question types; a type returns with new numbers after about three weeks.
 
 ## Calculator
 
