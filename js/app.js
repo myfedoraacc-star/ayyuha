@@ -81,7 +81,7 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/agency', 'Agency', 'case'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
+const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/mocks', 'Weekly mocks', 'file'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/agency', 'Agency', 'case'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // A side menu and one page. The page's heading becomes the large title, except on Today, where the class name is the headline.
 const shell = (body, at) => {
@@ -133,7 +133,7 @@ function todayView() {
         <div class="actions"><button class="btn primary big" data-act="start">Start class</button>${['mock', 'mockreview'].includes(cls.kind) ? '' : '<button class="link" data-act="start-short">Only have a few minutes? Take 5 questions</button>'}</div>`;
   return shell(`<section class="hero">${main}</section>
     ${!s && i >= 0 ? `<h2>In this class</h2><ol class="outline">${outline(cls).map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join('')}</ol>` : ''}
-    <section><h2>Week ${w} attendance</h2>${attendanceRow(w)}</section>`, '#/');
+    ${s ? '' : mockCard()}<section><h2>Week ${w} attendance</h2>${attendanceRow(w)}</section>`, '#/');
 }
 
 const unitsOf = (c) => Object.values(SAT.units).filter((u) => u.course === c);
@@ -249,13 +249,14 @@ function settingsView() {
 
 let lastView = '';
 function render() {
+  if (inMock() && route() !== '#/class') return go('#/class');   // a mock has no way out but its end
   const p = route().replace(/^#\/?/, '').split('/');
   const keep = document.activeElement && document.activeElement.id, s = state.session;
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'agency' ? (p[1] === 'files' ? agencyFilesView() : agencyView()) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
-  document.body.classList.toggle('in-exam', p[0] === 'class' && !!state.session);
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'agency' ? (p[1] === 'files' ? agencyFilesView() : agencyView()) : p[0] === 'mocks' ? mocksRoute(p) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
+  document.body.classList.toggle('in-exam', (p[0] === 'class' && !!state.session) || (p[0] === 'mocks' && !!p[2]));
   paintHighlights();
   typeset(app);
   panes.forEach(([id, y]) => { const el = document.getElementById(id); if (el) el.scrollTop = y; });
@@ -270,7 +271,7 @@ function render() {
 }
 
 const ACTIONS = {
-  ...DEAL, ...FIGHT, ...AGENCY,
+  ...DEAL, ...FIGHT, ...AGENCY, ...MOCK,
   menu: () => toggleMenu(),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
@@ -342,6 +343,7 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, v = new FormData(f);
   if (f.dataset.form === 'miss') { state.session.out.misses.push({ ref: v.get('ref').trim(), reason: v.get('reason') }); save(); render(); document.querySelector('[name=ref]').focus(); }
+  if (f.dataset.form === 'mock') signMock(v);
   if (f.dataset.form === 'desmos') { state.settings.desmos = v.get('key').trim(); save(); location.reload(); }
   if (f.dataset.form === 'drive') {
     const url = v.get('url').trim();
@@ -370,6 +372,7 @@ addEventListener('storage', (e) => { if (e.key === KEY) adopt(load()); });
 if (!window.EMBED && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clockText(); }, 10000);
 paintDesk();
+resumeMock();
 pickTopic();
 render();
 if (window.EMBED) cloud.start().catch((e) => console.warn(e));

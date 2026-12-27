@@ -43,12 +43,12 @@ const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function sessionView() {
   const s = state.session;
   if (!s) return ui.last ? doneView() : (go('#/'), '');
-  return { warmup: warmupView, notes: notesView, main: examView, review: reviewView, outside: outsideView }[s.phase](s);
+  return { warmup: warmupView, notes: notesView, main: examView, review: reviewView, outside: outsideView, break: breakView }[s.phase](s);
 }
 
 const bar = (s, right = '') => `<header class="exam-bar"><div class="exam-title">${esc(sessionTitle(s))}</div>${s.phase === 'main' ? `
   <div class="timer"><span id="time" class="${s.left <= 60 ? 'low' : ''}">${ui.hideTime ? 'Time hidden' : clock(s.left)}</span><button class="link" data-act="hide-time">${ui.hideTime ? 'Show' : 'Hide'}</button></div>` : '<div></div>'}
-  <div class="exam-tools">${right}<button class="btn quiet" data-act="exit">Save and exit</button></div></header>`;
+  <div class="exam-tools">${right}${s.type === 'exam' ? '' : '<button class="btn quiet" data-act="exit">Save and exit</button>'}</div></header>`;
 const mathTools = (id) => SAT.isMath(SAT.byId[id]) ? '<button class="btn quiet" data-act="calc">Calculator</button><button class="btn quiet" data-act="formulas" aria-expanded="' + ui.formulas + '">Formulas</button>' : '';
 
 const FORMULAS = String.raw`<section class="formulas" aria-label="Formulas"><ul>
@@ -103,6 +103,7 @@ function notesView(s) {
 }
 
 function examView(s) {
+  if (s.away) return awayView(s);
   if (ui.check) return checkView(s);
   const id = s.ids[s.pos], last = s.pos === s.ids.length - 1;
   const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><button class="mark" data-act="mark" aria-pressed="${!!s.marked[id]}">${icon('flag')}${s.marked[id] ? 'Marked for review' : 'Mark for review'}</button></div>`;
@@ -123,6 +124,7 @@ function checkView(s) {
 function submitMain() {
   const s = state.session;
   if (!s || s.phase !== 'main') return;
+  if (s.type === 'exam') return moveOn();
   s.ids.forEach((id) => SAT.record(state, id, SAT.isRight(SAT.byId[id], s.ans[id]), today()));
   s.phase = 'review'; s.pos = 0; ui.check = ui.nav = false;
   closeCalc(); save(); render(); scrollTo(0, 0);
@@ -237,7 +239,7 @@ function paintHighlights() {
 }
 
 function syncTimer() {
-  const s = state.session, on = s && s.phase === 'main' && route() === '#/class';
+  const s = state.session, on = s && s.type !== 'exam' && s.phase === 'main' && route() === '#/class';
   if (!on) { clearInterval(tick); tick = null; return; }
   if (tick) return;
   let last = Date.now();

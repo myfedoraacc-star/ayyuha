@@ -64,7 +64,7 @@ async function mountGame() {
     try { await gameReady(); }
     catch (e) { console.warn(e); gameHost.innerHTML = '<p class="g-load">The game did not load. Check your connection, then open Campus again.</p>'; return; }
   }
-  game.sync(state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`).join(), SAT.missedWeeks(state, today()).map((x) => x.join(':')).join(), dayNumber());
+  game.sync([...state.done.map((d) => `${d.i}:${d.short ? 1 : 0}`), ...SAT.mockPay(state)].join(), [...SAT.missedWeeks(state, today()).map((x) => x.join(':')), ...SAT.mockCost(state)].join(), dayNumber());
   if (gameHost.isConnected && !dealOpen()) game.resume();
 }
 

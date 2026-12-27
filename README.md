@@ -45,6 +45,15 @@ pieces of evidence with one question each; every answer pins a note, and the rig
 - `js/core.js` (`SAT.UPGRADES` to `SAT.accuse`): the rules, with tests. `js/agency.js`: the page and the case screen.
 - `game/src/office.rs`: the room, the board and the camera. `game/src/office_page.rs`: its canvas. `ROOM` in the shaders: its light.
 
+## Weekly mocks
+
+Nine full tests, one each Sunday from 3 January, every question hard. The student signs an agreement, the page goes full screen,
+and every exit is counted; the third voids the mock. The score is an estimate (`SAT.estimate`), not a College Board score.
+
+- `js/data/mock-N.js`: the questions. **Spoilers.** They join the question bank once that mock is over. Add each new file to `index.html` and `sw.js`.
+- `js/core.js` (`SAT.MODULES` to `SAT.mockCost`): the rules. `js/mock.js`: the agreement, the test and the report.
+- `python3 tools/check_mocks.py` works out every Math answer again (needs sympy).
+
 ## Calculator
 
 `js/calc.js` is a small graphing calculator that needs no key and works offline. With a Desmos key in Settings, Desmos takes its place.

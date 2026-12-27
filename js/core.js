@@ -4,6 +4,7 @@ var SAT = {
   TEST_DAY: '2027-03-06',
   questions: [],       // the whole question bank
   byId: {},
+  mocks: [],           // mocks[n - 1]: four lists of question ids. Not in the bank until that mock is over
   gameQuestions: [],   // the part of the bank that the campus game draws from
   addQuestions(list) {
     for (const q of list) { SAT.questions.push(q); SAT.byId[q.id] = q; }
@@ -26,6 +27,7 @@ SAT.newState = () => ({
   session: null,
   log: [],       // history: {t: time in ms, what, note}, newest last
   museum: { seen: {}, rest: {}, fight: null, won: 0, lost: 0 },   // seen, rest: by exhibit number, see below
+  mocks: [],     // finished weekly mocks, see SAT.endMock
   agency: { coins: 0, owned: 0, cases: {} },   // cases: by case id, see SAT.openCase
   at: 0,         // when this copy was last saved
 });
@@ -237,6 +239,66 @@ SAT.accuse = (state, c, who, key) => {
   return off.length ? 'misread' : 'thinking';   // thinking: every note is right, only the conclusion is not
 };
 
+// Weekly mocks: four timed modules in one sitting. Leaving is counted, because a website cannot lock a computer.
+SAT.MODULES = [['Reading and Writing, Module 1', 32], ['Reading and Writing, Module 2', 32], ['Math, Module 1', 35], ['Math, Module 2', 35]];
+SAT.MOCKS = 9; SAT.MAX_EXITS = 3; SAT.BREAK = 10 * 60e3; SAT.MOCK_LIMIT = 3 * 3600e3;
+SAT.addMock = (modules) => SAT.mocks.push(modules.map((list) => list.map((q) => { SAT.byId[q.id] = q; return q.id; })));
+SAT.mockDay = (n) => SAT.addDays('2027-01-03', 7 * (n - 1));   // Sundays: no class falls on them
+SAT.nextMock = (state) => { for (let n = 1; n <= SAT.MOCKS; n++) if (!state.mocks.some((m) => m.n === n)) return n; return 0; };
+// The questions of a finished mock join the bank, so its misses reach the Trap Museum and the error classes.
+SAT.openMocks = (state) => { for (const m of state.mocks) for (const id of SAT.mocks[m.n - 1].flat()) if (!SAT.questions.includes(SAT.byId[id])) SAT.questions.push(SAT.byId[id]); };
+const enter = (s, k, now) => Object.assign(s, { phase: 'main', part: k, ids: SAT.mocks[s.n - 1][k], pos: 0, name: `Mock ${s.n}: ${SAT.MODULES[k][0]}`, ends: now + SAT.MODULES[k][1] * 60e3, left: SAT.MODULES[k][1] * 60 });
+SAT.startMock = (state, n, signed, goal, now) => {
+  state.session = enter({ type: 'exam', i: null, n, signed, goal, began: now, warm: [], ans: {}, marked: {}, crossed: {}, checked: {}, hl: {}, exits: [], away: 0, shots: 0 }, 0, now);
+};
+SAT.nextModule = (state, now, today) => {
+  const s = state.session;
+  if (s.phase === 'break') enter(s, 2, now);
+  else if (s.part === 1) Object.assign(s, { phase: 'break', name: `Mock ${s.n}: Break`, ends: now + SAT.BREAK, left: SAT.BREAK / 1000 });
+  else if (s.part === 3) SAT.endMock(state, now, today);
+  else enter(s, s.part + 1, now);
+};
+// Runs all the time during a mock. The clock is a deadline, so closing the page cannot stop it. True when the screen must change.
+SAT.mockTick = (state, now, today) => {
+  const s = state.session;
+  if (now - s.began >= SAT.MOCK_LIMIT) { SAT.endMock(state, now, today); return true; }
+  s.left = Math.max(0, Math.ceil((s.ends - now) / 1000));
+  if (s.phase !== 'main' || s.left) return false;
+  SAT.nextModule(state, now, today);
+  return true;
+};
+SAT.leaveMock = (state, now, today) => {
+  const s = state.session;
+  if (s.phase !== 'main' || s.away) return;
+  s.away = now; s.exits.push({ part: s.part, at: now, secs: 0 });
+  if (s.exits.length >= SAT.MAX_EXITS) SAT.endMock(state, now, today);
+};
+SAT.returnToMock = (s, now) => { s.exits.at(-1).secs = Math.round((now - s.away) / 1000); s.away = 0; };
+// shortcut: assumes every question sits near 680 and a fifth of blind guesses land, recalibrate once an official test gives a real score.
+SAT.estimate = (right, of) => {
+  if (right === of) return 800;
+  const p = Math.max(0.02, (right / of - 0.2) / 0.8);
+  return Math.min(790, Math.max(200, Math.round((680 + 70 * Math.log(p / (1 - p))) / 10) * 10));
+};
+SAT.endMock = (state, now, today) => {
+  const s = state.session, modules = SAT.mocks[s.n - 1], isVoid = s.exits.length >= SAT.MAX_EXITS;
+  const good = (id) => SAT.isRight(SAT.byId[id], s.ans[id]), count = (ids) => ids.filter(good).length;
+  const right = [count(modules.slice(0, 2).flat()), count(modules.slice(2).flat())];
+  // Only what was on screen counts as a miss. After a void, only what was answered.
+  modules.forEach((ids, k) => ids.forEach((id) => { if ((s.ans[id] ?? '') !== '' || (!isVoid && k <= s.part)) SAT.record(state, id, good(id), today); }));
+  const m = { n: s.n, date: today, signed: s.signed, goal: s.goal, kept: '', ans: s.ans, exits: s.exits, shots: s.shots, right, scores: isVoid ? null : [SAT.estimate(right[0], 54), SAT.estimate(right[1], 44)] };
+  state.mocks.push(m); state.session = null; SAT.openMocks(state);
+  SAT.addLog(state, `Mock ${m.n}`, isVoid ? 'Voided after three exits' : `About ${m.scores[0] + m.scores[1]}: ${right[0]} of 54 and ${right[1]} of 44`, now);
+};
+// One row per skill area, in course order: how many of the mock's questions, and how many right.
+SAT.mockSkills = (m) => Object.values(SAT.courses).map((c) => {
+  const ids = SAT.mocks[m.n - 1].flat().filter((id) => SAT.units[SAT.byId[id].skill].course === c.id);
+  return { c, of: ids.length, right: ids.filter((id) => SAT.isRight(SAT.byId[id], m.ans[id])).length };
+});
+// Mocks use spare places in the game's own lists of paid classes (to 63) and charged weeks (to 31).
+SAT.mockPay = (state) => state.mocks.filter((m) => m.scores).map((m) => `${50 + m.n}:0`);
+SAT.mockCost = (state) => state.mocks.filter((m) => m.exits.length).map((m) => `${20 + m.n}:${m.exits.length}`);
+
 // Highlights are [start, end] character ranges in a passage; touching ones merge.
 SAT.addRange = (list, a, b) => {
   const out = [];
@@ -302,8 +364,10 @@ SAT.merge = (base, other) => {
   m.agency = { coins: A.coins, owned: Math.max(A.owned, B.owned), cases: { ...B.cases, ...A.cases } };
   for (const [id, w] of Object.entries(B.cases)) if (w.solved) m.agency.cases[id] = w;
   m.museum = { ...base.museum, seen: { ...other.museum.seen, ...base.museum.seen } };
+  m.mocks = union('mocks', (x) => x.n).sort((a, b) => a.n - b.n);
   const s = other.session;
   if (!m.session && s && !(s.i !== null && m.done.some((d) => d.i === s.i))) m.session = s;
+  if (m.session?.type === 'exam' && m.mocks.some((x) => x.n === m.session.n)) m.session = null;   // finished on the other device
   return m;
 };
 
@@ -324,6 +388,8 @@ SAT.clean = (s) => {
   s.museum = m;
   s.agency = { ...SAT.newState().agency, ...s.agency };
   for (const id of Object.keys(s.agency.cases)) if (!s.agency.cases[id].ids?.every((x) => SAT.byId[x])) delete s.agency.cases[id];
+  s.mocks = Array.isArray(s.mocks) ? s.mocks.filter((x) => SAT.mocks[x.n - 1]) : [];
+  SAT.openMocks(s);
   if (s.session?.type === 'official') s.session = null;   // classes on another site are gone
   if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;
