@@ -81,16 +81,16 @@ const ask = (text, yes, then) => {
 const app = document.getElementById('app');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/mocks', 'Weekly mocks', 'file'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/agency', 'Agency', 'case'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
+const NAV = [['#/', 'Today', 'home'], ['#/courses', 'Courses', 'folder'], ['#/bank', 'Question bank', 'search'], ['#/mocks', 'Weekly mocks', 'file'], ['#/level', 'My level', 'level'], ['#/roadmap', 'Roadmap', 'map'], null, ['#/errors', 'Trap museum', 'alert'], ['#/agency', 'Agency', 'case'], ['#/history', 'History', 'clock'], null, ['#/campus', 'Campus', 'gem'], ['#/settings', 'Settings', 'gear']];
 const clockText = () => new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // A side menu and one page. The page's heading becomes the large title, except on Today, where the class name is the headline.
 const shell = (body, at) => {
   const head = at !== '#/' && body.match(/<h1>([\s\S]*?)<\/h1>/);
   if (head) body = body.replace(head[0], '');
-  const left = SAT.daysBetween(today(), SAT.TEST_DAY), late = SAT.behind(state, today());
+  const left = state.settings.test ? SAT.daysBetween(today(), state.settings.test) : 0, late = SAT.behind(state, today());
   return `<a class="skip" href="#main" data-act="skip">Skip to content</a><div class="shell"><div class="drawer" id="drawer"><div class="drawer-in"><a class="brand" href="#/"><i aria-hidden="true">A</i>Ayyuha</a>
     <nav aria-label="Main">${NAV.map((n) => (n ? `<a href="${n[0]}" ${n[0] === at ? 'aria-current="page"' : ''}>${icon(n[2])}${n[1]}</a>` : '<hr>')).join('')}<button data-act="calc">${icon('calc')}Calculator</button></nav>
-    <p class="drawer-foot"><span id="clock">${clockText()}</span><span>${state.done.length} of ${SAT.plan.length} classes done</span><span>${late ? `${plural(late, 'class', 'classes')} behind the timetable` : 'On schedule'}</span></p></div></div>
+    <p class="drawer-foot"><span id="clock">${clockText()}</span><span>${state.done.length} of ${SAT.planOf(state).length} classes done</span><span>${late ? `${plural(late, 'class', 'classes')} behind the timetable` : 'On schedule'}</span></p></div></div>
   <div class="scrim" data-act="menu"></div>
   <div class="main"><header class="bar"><button class="menu-btn" id="menu-btn" data-act="menu" aria-label="Menu" aria-controls="drawer" aria-expanded="false">${icon('menu')}</button>${head ? `<h1>${head[1]}</h1>` : '<div class="title">Today</div>'}${left > 0 ? `<p class="days-left">${plural(left, 'day')}<span> to the SAT</span></p>` : ''}</header>
   ${saveFailed ? '<p class="warn" role="alert">This browser is not saving your progress. Leave private mode or free some space.</p>' : ''}<main class="page" id="main" tabindex="-1">${body}</main></div></div>`;
@@ -106,7 +106,7 @@ function toggleMenu(on = !document.body.classList.contains('menu')) {
 
 function nextDate() {
   const t = today(), did = state.done.some((c) => c.date === t);
-  return SAT.classDates(state.settings.days).find((d) => (did ? d > t : d >= t));
+  return SAT.classDates(state).find((d) => (did ? d > t : d >= t));
 }
 const nextDateText = () => {
   const d = nextDate();
@@ -117,21 +117,23 @@ const attendanceRow = (w) => `<ol class="attend">${SAT.attendance(state, w, toda
 
 function outline(cls) {
   const k = SAT.kind(cls);
-  return { set: [['Warm-up', '3 easier questions, no timer'], ['Notes', 'One page'], ['Timed set', `12 questions, ${SAT.courses[SAT.units[cls.unit]?.course]?.section === 'Math' ? 20 : 14} minutes`], ['Review', 'Every miss']],
-    errors: [['Timed set', '12 questions from your error log, then hard ones'], ['Review', 'Every miss']],
-    mock: [['Full test', 'In the Bluebook app, about 2 hours 15 minutes'], ['Log', 'Both section scores']],
+  const n = SAT.setSize(state), min = (sec) => Math.round((n * sec) / 60);
+  return { set: [['Warm-up', '3 easier questions, no timer'], ['Notes', 'One page'], ['Timed set', `${n} questions, about ${min(SAT.courses[SAT.units[cls.unit]?.course]?.section === 'Math' ? 95 : 71)} minutes`], ['Review', 'Every miss']],
+    errors: [['Timed set', `${n} questions from your error log, then hard ones`], ['Review', 'Every miss']],
+    mixed: [['Timed set', `${n} new questions from your weakest areas, about ${min(83)} minutes`], ['Review', 'Every miss']],
+    mock: [['Full test', 'In the free Bluebook app, about 2 hours 15 minutes'], ['Log', 'Both section scores']],
     mockreview: [['Review', 'Every miss in the practice test'], ['Log', 'Each miss and its reason']] }[k];
 }
 
 function todayView() {
-  const i = SAT.nextClass(state), t = today(), w = SAT.weekOf(t);
+  const i = SAT.nextClass(state), t = today(), w = SAT.weekOf(state, t);
   const s = state.session;
-  const cls = SAT.plan[i], c = cls && cls.unit && SAT.courses[SAT.units[cls.unit].course];
+  const plan = SAT.planOf(state), cls = plan[i], c = cls && cls.unit && SAT.courses[SAT.units[cls.unit].course];
   const main = s ? `<h1>${esc(sessionTitle(s))}</h1><p class="lead">In progress. Your answers and time are saved.</p><div class="actions"><a class="btn primary big" href="#/class">Resume</a><button class="link" data-act="abandon">Discard it</button></div>`
-    : i < 0 ? '<h1>Course complete</h1><p class="lead">All 39 classes are done. Keep your error log short and rest before the test.</p>'
-      : `<h1>${esc(SAT.className(cls))}</h1><p class="lead"><mark>Class ${i + 1} of ${SAT.plan.length}</mark>${c ? `, ${esc(c.name)}` : ''}. ${t > SAT.TEST_DAY ? '' : `Scheduled ${nextDateText()}.`}</p>
+    : i < 0 ? `<h1>Course complete</h1><p class="lead">All ${plan.length} classes are done. Take a mock every week, clear your Trap Museum, and rest the day before the test.</p>`
+      : `<h1>${esc(SAT.className(cls))}</h1><p class="lead"><mark>Class ${i + 1} of ${plan.length}</mark>${c ? `, ${esc(c.name)}` : ''}. ${t > SAT.endOf(state) ? '' : `Scheduled ${nextDateText()}.`}</p>${whyClass(cls)}
         <div class="actions"><button class="btn primary big" data-act="start">Start class</button>${['mock', 'mockreview'].includes(cls.kind) ? '' : '<button class="link" data-act="start-short">Only have a few minutes? Take 5 questions</button>'}</div>`;
-  return shell(`<section class="hero">${main}</section>
+  return shell(`<section class="hero">${main}</section>${s ? '' : planCard(t)}
     ${!s && i >= 0 ? `<h2>In this class</h2><ol class="outline">${outline(cls).map(([a, b]) => `<li><strong>${a}</strong><span>${b}</span></li>`).join('')}</ol>` : ''}
     ${s ? '' : mockCard()}<section><h2>Week ${w} attendance</h2>${attendanceRow(w)}</section>`, '#/');
 }
@@ -149,13 +151,13 @@ const drive = (id) => {
 };
 
 function coursesView() {
-  const group = (s) => `<h2>${s}</h2><ul class="files">${Object.values(SAT.courses).filter((c) => c.section === s).map((c) => row('folder', `#/courses/${c.id}`, c.name, `<span>${c.weeks}</span><span>${progress(unitsOf(c.id).flatMap((u) => bankOf(u.id)))}</span>`)).join('')}</ul>`;
+  const group = (s) => `<h2>${s}</h2><ul class="files">${Object.values(SAT.courses).filter((c) => c.section === s).map((c) => row('folder', `#/courses/${c.id}`, c.name, `<span>${state.plan ? `Level ${SAT.levels(state).areas[c.id].level}` : c.weeks}</span><span>${progress(unitsOf(c.id).flatMap((u) => bankOf(u.id)))}</span>`)).join('')}</ul>`;
   return shell(`<h1>Courses</h1>${group('Reading and Writing')}${group('Math')}`, '#/courses');
 }
 function courseView(id) {
   const c = SAT.courses[id];
   if (!c) return missing();
-  return shell(`${crumbs([['#/courses', 'Courses'], [null, c.name]])}<h1>${esc(c.name)}</h1><p class="lead">About ${c.share}% of the ${c.section} section. ${c.weeks}.</p>
+  return shell(`${crumbs([['#/courses', 'Courses'], [null, c.name]])}<h1>${esc(c.name)}</h1><p class="lead">About ${c.share}% of the ${c.section} section.${state.plan ? '' : ` ${c.weeks}.`}</p>
     <ul class="files">${unitsOf(id).map((u) => row('folder', `#/unit/${u.id}`, u.name, `<span>${progress(bankOf(u.id))}</span>`)).join('')}</ul>${drive(id)}`, '#/courses');
 }
 function unitView(id) {
@@ -176,7 +178,8 @@ function unitNotesView(id) {
 const missing = () => shell('<h1>Page not found</h1><p><a href="#/courses">Go to Courses</a></p>', '');
 
 function roadmapView() {
-  const now = SAT.weekOf(today()), next = SAT.nextClass(state);
+  if (state.plan) return planView();
+  const now = SAT.weekOf(state, today()), next = SAT.nextClass(state);
   const phases = { 1: 'Information and Ideas, Algebra', 5: 'Craft and Structure, Expression of Ideas, Data Analysis', 8: 'Practice tests, error log, light review' };
   const weeks = Array.from({ length: 10 }, (_, k) => k + 1).map((w) => {
     const from = SAT.addDays(SAT.START, (w - 1) * 7), to = w === 10 ? SAT.TEST_DAY : SAT.addDays(from, 6);
@@ -238,7 +241,8 @@ function historyView() {
 
 function settingsView() {
   const st = state.settings;
-  return shell(`<h1>Settings</h1><section><h2>Timetable</h2><p>Four days fits the roadmap. Fewer days means some classes will not fit before the test.</p>
+  return shell(`<h1>Settings</h1><section><h2>Your test and plan</h2><p>${st.test ? `SAT on ${day(st.test, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : 'No test booked. The plan runs ten weeks.'}. Target ${SAT.goal(state)}.</p><div class="actions"><a class="btn" href="#/start/test">Change test, target or days</a></div></section>
+    <section><h2>Timetable</h2><p>${state.plan ? 'Changing the days changes how many classes fit before your test.' : 'Four days fits the roadmap. Fewer days means some classes will not fit before the test.'}</p>
     <fieldset class="days switches"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
     <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
     ${window.EMBED ? '<p class="muted">Desmos and backup files work on the hosted site. The built-in calculator works everywhere.</p>' : `<section><h2>Desmos calculator</h2><p>The site has its own graphing calculator. To use Desmos in its place, as on the real test, get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" type="password" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
@@ -250,12 +254,13 @@ function settingsView() {
 let lastView = '';
 function render() {
   if (inMock() && route() !== '#/class') return go('#/class');   // a mock has no way out but its end
+  if (!state.settings.start && ['', '#', '#/', '#/level', '#/roadmap'].includes(route())) return go('#/start/test');   // new here
   const p = route().replace(/^#\/?/, '').split('/');
   const keep = document.activeElement && document.activeElement.id, s = state.session;
   const key = route() + (s ? s.phase + s.pos + ui.check : '');
   const panes = key === lastView ? ['pane-a', 'pane-b'].map((id) => [id, document.getElementById(id)?.scrollTop || 0]) : [];
   app.innerHTML = p[0] === '' ? todayView() : p[0] === 'class' ? sessionView() : p[0] === 'courses' ? (p[1] ? courseView(p[1]) : coursesView())
-    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'agency' ? (p[1] === 'files' ? agencyFilesView() : agencyView()) : p[0] === 'mocks' ? mocksRoute(p) : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
+    : p[0] === 'unit' ? (p[2] === 'notes' ? unitNotesView(p[1]) : unitView(p[1])) : p[0] === 'roadmap' ? roadmapView() : p[0] === 'errors' ? (p[1] === 'list' ? errorListView() : museumView()) : p[0] === 'agency' ? (p[1] === 'files' ? agencyFilesView() : agencyView()) : p[0] === 'mocks' ? mocksRoute(p) : p[0] === 'start' ? startView(p[1]) : p[0] === 'level' ? levelView() : p[0] === 'bank' ? bankView() : p[0] === 'history' ? historyView() : p[0] === 'campus' ? campusView() : p[0] === 'settings' ? settingsView() : missing();
   document.body.classList.toggle('in-exam', (p[0] === 'class' && !!state.session) || (p[0] === 'mocks' && !!p[2]));
   paintHighlights();
   typeset(app);
@@ -271,7 +276,7 @@ function render() {
 }
 
 const ACTIONS = {
-  ...DEAL, ...FIGHT, ...AGENCY, ...MOCK,
+  ...DEAL, ...FIGHT, ...AGENCY, ...MOCK, ...START,
   menu: () => toggleMenu(),
   skip: (e) => { e.preventDefault(); document.getElementById('main').focus(); },
   start: () => startClass(false), 'start-short': () => startClass(true),
@@ -323,7 +328,7 @@ document.addEventListener('change', async (e) => {
   else if (d.reason) { SAT.setReason(state, d.reason, +e.target.value); save(); paint(); }
   else if (d.bank) { bank[d.bank] = d.bank === 'count' ? +e.target.value : e.target.value; bank.rows = 20; render(); }
   else if (d.level) { bank.levels = e.target.checked ? [...bank.levels, d.level] : bank.levels.filter((l) => l !== d.level); bank.rows = 20; render(); }
-  else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; save(); render(); }
+  else if (d.day) { const k = +d.day, st = state.settings; const days = e.target.checked ? [...st.days, k] : st.days.filter((x) => x !== k); if (days.length) st.days = days; if (state.plan && !state.session) { SAT.replan(state, today(), 'your new class days'); state.planNote = ''; } save(); render(); }
   else if (d.set === 'time' && e.target.value) { state.settings.time = e.target.value; save(); }
   else if ('import' in d && e.target.files[0]) {
     let b = null;
@@ -344,6 +349,7 @@ document.addEventListener('submit', (e) => {
   const f = e.target, v = new FormData(f);
   if (f.dataset.form === 'miss') { state.session.out.misses.push({ ref: v.get('ref').trim(), reason: v.get('reason') }); save(); render(); document.querySelector('[name=ref]').focus(); }
   if (f.dataset.form === 'mock') signMock(v);
+  if (f.dataset.form === 'start') startStep(f, v);
   if (f.dataset.form === 'desmos') { state.settings.desmos = v.get('key').trim(); save(); location.reload(); }
   if (f.dataset.form === 'drive') {
     const url = v.get('url').trim();

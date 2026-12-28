@@ -1,11 +1,11 @@
 const test = require('node:test'), assert = require('node:assert');
-global.SAT = require('../js/core.js'); require('../js/data/plan.js'); for (let n = 1; n <= 9; n++) require(`../js/data/mock-${n}.js`);
+global.SAT = require('../js/core.js'); require('../js/data/plan.js'); require('../js/level.js'); for (let n = 1; n <= 9; n++) require(`../js/data/mock-${n}.js`);
 const S = global.SAT, T = 1e12, MIN = 60e3, DAY = '2027-01-03';
 const begin = () => { const s = S.newState(); S.startMock(s, 1, 'Me', 'g', T); return s; };
 const tally = (ids) => ids.map((id) => S.byId[id].skill).sort().join();
 
 test('every mock: 27, 27, 22, 22 questions, the same skills in both modules and in every mock', () => {
-  assert.equal(S.mockDay(1), '2027-01-03'); assert.equal(S.mockDay(S.MOCKS), '2027-02-28'); assert.equal(S.weekday(S.mockDay(5)), 0);
+  assert.equal(S.mockDay(S.newState(), 1), '2027-01-03'); assert.equal(S.mockDay(S.newState(), S.MOCKS), '2027-02-28'); assert.equal(S.weekday(S.mockDay(S.newState(), 5)), 0);
   const all = S.mocks.flat(2); assert.equal(new Set(all).size, all.length);
   for (const m of S.mocks) {
     assert.deepEqual(m.map((x) => x.length), [27, 27, 22, 22]); assert.equal(tally(m[0]), tally(m[1]));

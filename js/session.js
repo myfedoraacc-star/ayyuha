@@ -5,14 +5,16 @@ let tick = null;
 const newSession = (o) => ({ phase: 'main', warm: [], ids: [], pos: 0, ans: {}, marked: {}, crossed: {}, checked: {}, left: 0, ...o });
 
 function startClass(short) {
-  const i = SAT.nextClass(state), cls = SAT.plan[i], kind = SAT.kind(cls);
+  const i = SAT.nextClass(state), cls = SAT.planOf(state)[i], kind = SAT.kind(cls), size = short ? 5 : SAT.setSize(state);
   const s = newSession({ type: kind, i, unit: cls.unit || null, short: !!short, day: today() });
   if (kind === 'set') {
     if (!short) s.warm = SAT.pickWarmup(state, cls.unit, today());
-    s.ids = SAT.pickMain(state, cls.unit, short ? 5 : 12, s.warm);
+    s.ids = SAT.pickMain(state, cls.unit, size, s.warm);
     s.phase = short ? 'main' : 'warmup';
   } else if (kind === 'errors') {
-    s.ids = SAT.pickErrors(state, short ? 5 : 12, []);
+    s.ids = SAT.pickErrors(state, size, []);
+  } else if (kind === 'mixed') {
+    s.ids = SAT.pickMixed(state, size);
   } else s.phase = 'outside';
   s.left = SAT.seconds(s.ids);
   begin(s);
@@ -36,7 +38,7 @@ function begin(s) {
   state.session = s; save(); go('#/class');
 }
 
-const sessionTitle = (s) => s.name || ({ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type] ? `${{ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type]}${s.unit ? ': ' + SAT.units[s.unit].name : ''}` : SAT.className(SAT.plan[s.i]));
+const sessionTitle = (s) => s.name || ({ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type] ? `${{ practice: 'Practice', quiz: 'Unit quiz', mistakes: 'Your mistakes' }[s.type]}${s.unit ? ': ' + SAT.units[s.unit].name : ''}` : SAT.className(SAT.planOf(state)[s.i]));
 const answered = (s, id) => s.ans[id] !== undefined && s.ans[id] !== '';
 const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
@@ -125,6 +127,7 @@ function submitMain() {
   const s = state.session;
   if (!s || s.phase !== 'main') return;
   if (s.type === 'exam') return moveOn();
+  if (s.type === 'check') return checkDone(s);
   s.ids.forEach((id) => SAT.record(state, id, SAT.isRight(SAT.byId[id], s.ans[id]), today()));
   s.phase = 'review'; s.pos = 0; ui.check = ui.nav = false;
   closeCalc(); save(); render(); scrollTo(0, 0);
@@ -145,7 +148,7 @@ function reviewView(s) {
 
 // Full practice tests are taken in the Bluebook app and logged here.
 function outsideView(s) {
-  const cls = SAT.plan[s.i];
+  const cls = SAT.planOf(state)[s.i];
   const link = (href, t) => `<a class="btn" href="${href}" target="_blank" rel="noopener">${t}${icon('out')}</a>`;
   const top = s.type === 'mock' ? `<h1>${esc(cls.name)}</h1><p>Take a full test in the Bluebook app, both sections, in one sitting. It takes about 2 hours 15 minutes. Pick one you have not seen.</p>`
     : `<h1>${esc(cls.name)}</h1><p>Open the score report in My Practice and go through every miss. Log each one below.</p>${link('https://mypractice.collegeboard.org/', 'Open My Practice')}`;
@@ -172,19 +175,20 @@ function finish() {
     if (s.phase === 'warmup') s.ids = s.warm.filter((id) => s.checked[id]);   // bank practice counts only what was answered
     if (!s.ids.length) { state.session = null; closeCalc(); save(); return go(s.job ? '#/agency' : '#/bank'); }
     total = s.ids.length; right = total - missedIds(s).length; }
-  const result = { i: s.i, date: today(), short: s.short, right, total, scores };
+  const result = { i: s.i, date: today(), short: s.short, right, total, scores, unit: s.unit };
   if (s.i !== null) state.done.push(result);
   SAT.addLog(state, s.i !== null ? `Class ${s.i + 1}: ${sessionTitle(s)}` : sessionTitle(s), SAT.score(result));
   const paid = s.job ? SAT.pay(state, right, 3) : 0;
   state.agency.coins += paid;
-  ui.last = { job: s.job, paid, type: s.type, title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
+  if (s.i !== null && state.plan && state.done.length - state.planAt >= 4) SAT.replan(state, today(), `class ${s.i + 1}`);
+  ui.last = { kind: s.type, job: s.job, paid, type: s.type, title: sessionTitle(s), i: s.i, short: s.short, right, total, scores, unit: s.unit };
   state.session = null; closeCalc(); save(); render(); scrollTo(0, 0);
 }
 function doneView() {
   const l = ui.last, i = SAT.nextClass(state);
   const res = l.scores ? `Total ${l.scores[0] + l.scores[1]}: ${l.scores[0]} Reading and Writing, ${l.scores[1]} Math.` : l.total ? `${l.right} of ${l.total} correct.` : '';
   return shell(`<h1>${l.i === null ? 'Done' : `Class ${l.i + 1} complete`}</h1><p class="lead">${esc(l.title)}. ${res ? `<mark>${res}</mark>` : ''}</p>${l.job ? `<p>You earned <mark>${coins(l.paid)}</mark>. You have ${state.agency.coins}.</p>` : ''}${l.i !== null ? `<p>${l.short ? 'Recorded as a short class.' : 'Recorded as present.'} <mark>${l.short ? 3 : 6} rolls</mark> are waiting on your campus.</p>` : ''}
-    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.plan[i]))}</strong>, ${nextDateText()}.</p>` : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : l.job ? '<a class="btn primary big" href="#/agency">Back to the agency</a><a class="btn big" href="#/">Today</a>' : l.type === 'bank' ? '<a class="btn primary big" href="#/bank">Back to the question bank</a><a class="btn big" href="#/">Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
+    ${l.i !== null && i >= 0 ? `<p>Next: <strong>${esc(SAT.className(SAT.planOf(state)[i]))}</strong>, ${nextDateText()}.</p>` : ''}${l.kind === 'mock' && state.plan ? '<p>The report has your skill bars. <a href="#/start/report">Add it</a> and the rest of your plan follows it.</p>' : ''}<div class="actions">${l.i !== null ? '<a class="btn primary big" href="#/campus">Go to Campus</a><a class="btn big" href="#/">Back to Today</a>' : l.job ? '<a class="btn primary big" href="#/agency">Back to the agency</a><a class="btn big" href="#/">Today</a>' : l.type === 'bank' ? '<a class="btn primary big" href="#/bank">Back to the question bank</a><a class="btn big" href="#/">Today</a>' : '<a class="btn primary big" href="#/">Back to Today</a>'}</div>`, '');
 }
 
 // Highlighter: select passage text, press Highlight (or H). Click a highlight to remove it.

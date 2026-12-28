@@ -1,5 +1,6 @@
 // Pure course logic: no DOM, so the tests can run it in Node.
 var SAT = {
+  // The first student's course. Everyone else's dates are in their own save: SAT.startOf and SAT.endOf.
   START: '2026-12-28',
   TEST_DAY: '2027-03-06',
   questions: [],       // the whole question bank
@@ -18,9 +19,12 @@ SAT.REASONS = ['Did not know the idea', 'Misread the question', 'Fell for a trap
 
 SAT.newState = () => ({
   v: 1,
-  settings: { days: [1, 2, 4, 6], time: '10:00', desmos: '', drive: {} },
+  settings: { days: [1, 2, 4, 6], time: '10:00', desmos: '', drive: {}, start: '', test: '', goal: 1500 },   // start is empty until the student is set up; test is empty when none is booked
   done: [],      // {i, date, short, right, total, scores?}
-  answers: {},   // qid -> {right, date, tries}
+  plan: null,    // the student's own classes; null means the first student's 39
+  planAt: 0, planNote: '',
+  level: { prior: {}, from: '', since: '' },   // from a score report: area -> 200 to 800
+  answers: {},   // qid -> {right, date, tries, first, on}: first is the first try, which is the only one that moves a level
   misses: {},    // qid -> {date, reason, streak}
   outside: [],   // misses from full practice tests: {ref, reason, unit, date}
   flagged: [],
@@ -48,28 +52,28 @@ SAT.daysBetween = (a, b) => {
 };
 
 // Every scheduled class date before test day.
-SAT.classDates = (days) => {
-  const out = [];
-  for (let k = SAT.START; k < SAT.TEST_DAY; k = SAT.addDays(k, 1)) if (days.includes(SAT.weekday(k))) out.push(k);
+SAT.classDates = (state) => {
+  const out = [], end = SAT.endOf(state);
+  for (let k = SAT.startOf(state); k < end; k = SAT.addDays(k, 1)) if (state.settings.days.includes(SAT.weekday(k))) out.push(k);
   return out;
 };
 
 SAT.nextClass = (state) => {
   const done = new Set(state.done.map((d) => d.i));
-  return SAT.plan.findIndex((_, i) => !done.has(i));   // -1 when the course is finished
+  return SAT.planOf(state).findIndex((_, i) => !done.has(i));   // -1 when the course is finished
 };
 
 // How many classes behind the timetable (today's own class is not late yet).
 SAT.behind = (state, today) => {
-  const due = Math.min(SAT.classDates(state.settings.days).filter((d) => d < today).length, SAT.plan.length);
+  const due = Math.min(SAT.classDates(state).filter((d) => d < today).length, SAT.planOf(state).length);
   return Math.max(0, due - state.done.length);
 };
 
 // One entry per scheduled day of the week: present | short | missed | today | upcoming.
 // A class taken on another day of the same week fills the first empty slot.
 SAT.attendance = (state, week, today) => {
-  const from = SAT.addDays(SAT.START, (week - 1) * 7), to = SAT.addDays(from, 6);
-  const slots = SAT.classDates(state.settings.days).filter((d) => d >= from && d <= to).map((date) => ({ date, done: null }));
+  const from = SAT.addDays(SAT.startOf(state), (week - 1) * 7), to = SAT.addDays(from, 6);
+  const slots = SAT.classDates(state).filter((d) => d >= from && d <= to).map((date) => ({ date, done: null }));
   const spare = [];
   for (const c of state.done.filter((c) => (c.date >= from || week === 1) && c.date <= to)) {
     const slot = slots.find((s) => s.date === c.date && !s.done);
@@ -84,7 +88,7 @@ SAT.attendance = (state, week, today) => {
 // Missed classes in weeks that are over, for the game. A make-up class in the same week clears a miss.
 SAT.missedWeeks = (state, today) => {
   const out = [];
-  for (let w = 1; w <= 10 && SAT.addDays(SAT.START, w * 7) <= today; w++) {
+  for (let w = 1; w <= Math.min(20, SAT.weeksOf(state)) && SAT.addDays(SAT.startOf(state), w * 7) <= today; w++) {   // mocks use the game's weeks from 21
     const n = SAT.attendance(state, w, today).filter((a) => a.status === 'missed').length;
     if (n) out.push([w, n]);
   }
@@ -102,7 +106,7 @@ SAT.pickGame = (state, level, used, makers, rnd = Math.random) => {
   const recent = new Set(used.slice(-8));
   return any(pool.filter((q) => !recent.has(q.id)).concat(pool.length ? [] : SAT.gameQuestions)).id;
 };
-SAT.weekOf = (key) => Math.min(10, Math.max(1, Math.floor(SAT.daysBetween(SAT.START, key) / 7) + 1));
+SAT.weekOf = (state, key) => Math.min(SAT.weeksOf(state), Math.max(1, Math.floor(SAT.daysBetween(SAT.startOf(state), key) / 7) + 1));
 
 SAT.toNumber = (s) => {
   const t = String(s).trim().replace(/\s+/g, '').replace(/^\+/, '').replace(/−/g, '-');
@@ -125,7 +129,7 @@ SAT.addLog = (state, what, note = '', t = Date.now()) => {
 // A missed question leaves the log after two right answers in a row.
 SAT.record = (state, qid, right, today) => {
   const a = state.answers[qid] || { tries: 0 };
-  state.answers[qid] = { right, date: today, tries: a.tries + 1 };
+  state.answers[qid] = { right, date: today, tries: a.tries + 1, ...(a.tries ? { first: a.first ?? (a.tries === 1 ? a.right : undefined), on: a.on || a.date } : { first: right, on: today }) };
   const m = state.misses[qid];
   if (!right) state.misses[qid] = { date: today, reason: '', streak: 0 };   // the reason is asked again on every miss
   else if (m && ++m.streak >= 2) delete state.misses[qid];
@@ -243,7 +247,7 @@ SAT.accuse = (state, c, who, key) => {
 SAT.MODULES = [['Reading and Writing, Module 1', 32], ['Reading and Writing, Module 2', 32], ['Math, Module 1', 35], ['Math, Module 2', 35]];
 SAT.MOCKS = 9; SAT.MAX_EXITS = 3; SAT.BREAK = 10 * 60e3; SAT.MOCK_LIMIT = 3 * 3600e3;
 SAT.addMock = (modules) => SAT.mocks.push(modules.map((list) => list.map((q) => { SAT.byId[q.id] = q; return q.id; })));
-SAT.mockDay = (n) => SAT.addDays('2027-01-03', 7 * (n - 1));   // Sundays: no class falls on them
+SAT.mockDay = (state, n) => { const s = SAT.startOf(state); return SAT.addDays(s, (7 - SAT.weekday(s)) % 7 + 7 * (n - 1)); };   // Sundays
 SAT.nextMock = (state) => { for (let n = 1; n <= SAT.MOCKS; n++) if (!state.mocks.some((m) => m.n === n)) return n; return 0; };
 // The questions of a finished mock join the bank, so its misses reach the Trap Museum and the error classes.
 SAT.openMocks = (state) => { for (const m of state.mocks) for (const id of SAT.mocks[m.n - 1].flat()) if (!SAT.questions.includes(SAT.byId[id])) SAT.questions.push(SAT.byId[id]); };
@@ -289,6 +293,7 @@ SAT.endMock = (state, now, today) => {
   const m = { n: s.n, date: today, signed: s.signed, goal: s.goal, kept: '', ans: s.ans, exits: s.exits, shots: s.shots, right, scores: isVoid ? null : [SAT.estimate(right[0], 54), SAT.estimate(right[1], 44)] };
   state.mocks.push(m); state.session = null; SAT.openMocks(state);
   SAT.addLog(state, `Mock ${m.n}`, isVoid ? 'Voided after three exits' : `About ${m.scores[0] + m.scores[1]}: ${right[0]} of 54 and ${right[1]} of 44`, now);
+  if (state.plan) SAT.replan(state, today, `mock ${m.n}`);
 };
 // One row per skill area, in course order: how many of the mock's questions, and how many right.
 SAT.mockSkills = (m) => Object.values(SAT.courses).map((c) => {
@@ -330,7 +335,9 @@ SAT.pickWarmup = (state, unit, today) => {
 SAT.pickMain = (state, unit, count, skip) => {
   const course = SAT.units[unit].course, order = (q) => SAT.LEVELS.indexOf(q.level);
   // New ones on the topic first, then its easy ones, then new ones from the same course, and only then repeats.
-  const rank = (q) => (q.skill !== unit ? (state.answers[q.id] ? 4 : 2) : state.answers[q.id] ? 3 : q.level === 'easy' ? 1 : 0);
+  // In a personal plan, the ones nearest the student's level come before easy or hard ones.
+  const level = state.plan && SAT.levels(state).topics[unit].level + 30;
+  const rank = (q) => (q.skill !== unit ? (state.answers[q.id] ? 4 : 2) : state.answers[q.id] ? 3 : !state.plan && q.level === 'easy' ? 1 : 0) + (level ? Math.abs(SAT.hardness(q) - level) / 700 : 0);
   return SAT.usable(state).filter((q) => SAT.units[q.skill].course === course && !skip.includes(q.id))
     .sort((a, b) => rank(a) - rank(b)).slice(0, count).sort((a, b) => order(a) - order(b)).map((q) => q.id);
 };
@@ -360,6 +367,7 @@ SAT.merge = (base, other) => {
   m.outside = union('outside', JSON.stringify); m.flagged = union('flagged', JSON.stringify);
   m.settings = { ...base.settings, drive: { ...other.settings.drive, ...base.settings.drive } };
   m.game = base.game || other.game;
+  if (!base.settings.start && other.settings.start) Object.assign(m, { plan: other.plan, planAt: other.planAt, level: other.level, settings: { ...other.settings, desmos: base.settings.desmos } });
   const A = base.agency, B = other.agency;
   m.agency = { coins: A.coins, owned: Math.max(A.owned, B.owned), cases: { ...B.cases, ...A.cases } };
   for (const [id, w] of Object.entries(B.cases)) if (w.solved) m.agency.cases[id] = w;
@@ -378,9 +386,16 @@ SAT.validBackup = (s) =>
 SAT.isDriveUrl = (s) => { try { const u = new URL(s); return u.protocol === 'https:' && /(^|\.)google\.com$/.test(u.hostname); } catch { return false; } };
 // A saved class can outlive a question that was later removed from the bank.
 SAT.clean = (s) => {
+  const blank = SAT.newState();
+  // Saves from before personal plans: with work in them they keep the first course, empty ones go through the setup.
+  if (!('start' in s.settings)) s.settings.start = s.done.length || Object.keys(s.answers).length ? SAT.START : '';
+  if (!('test' in s.settings)) s.settings.test = s.settings.start ? SAT.TEST_DAY : '';
+  s.settings.goal ||= blank.settings.goal;
+  s.level = s.level?.prior ? s.level : blank.level; s.planAt ||= 0; s.planNote ||= '';
+  s.plan = Array.isArray(s.plan) && s.plan.every((c) => c && (!c.unit || SAT.units[c.unit])) ? s.plan : null;
   if (!Array.isArray(s.log)) {   // saves from before there was a history: start it with the classes already done
     s.log = [];
-    for (const d of s.done) if (SAT.plan[d.i]) SAT.addLog(s, `Class ${d.i + 1}: ${SAT.className(SAT.plan[d.i])}`, SAT.score(d), new Date(d.date + 'T12:00').getTime());
+    for (const d of s.done) if (SAT.planOf(s)[d.i]) SAT.addLog(s, `Class ${d.i + 1}: ${SAT.className(SAT.planOf(s)[d.i])}`, SAT.score(d), new Date(d.date + 'T12:00').getTime());
   }
   const m = { ...SAT.newState().museum, ...s.museum };
   if (!s.museum) for (const { reason } of Object.values(s.misses)) if (reason) m.seen[SAT.REASONS.indexOf(reason)] = true;

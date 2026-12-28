@@ -8,7 +8,7 @@ const goFull = () => (canFull() ? document.documentElement.requestFullscreen().c
 
 const mockCard = () => {
   const n = SAT.nextMock(state);
-  return n && SAT.mocks[n - 1] ? `<section><h2>Weekly mock</h2><p><strong>Mock ${n}</strong>, for ${day(SAT.mockDay(n), { weekday: 'long', day: 'numeric', month: 'long' })}. 98 hard questions in one sitting.</p><a class="btn" href="#/mocks/${n}">Open mock ${n}</a></section>` : '';
+  return n && SAT.mocks[n - 1] && SAT.mockDay(state, n) < SAT.endOf(state) ? `<section><h2>Weekly mock</h2><p><strong>Mock ${n}</strong>, for ${day(SAT.mockDay(state, n), { weekday: 'long', day: 'numeric', month: 'long' })}. 98 hard questions in one sitting.</p><a class="btn" href="#/mocks/${n}">Open mock ${n}</a></section>` : '';
 };
 
 const mocksRoute = (p) => {
@@ -20,15 +20,16 @@ const mocksRoute = (p) => {
 
 function mocksView() {
   const scored = state.mocks.filter((m) => m.scores), next = SAT.nextMock(state);
-  const rows = Array.from({ length: SAT.MOCKS }, (_, k) => k + 1).map((n) => {
-    const m = mockOf(n), date = day(m ? m.date : SAT.mockDay(n), { weekday: 'short', day: 'numeric', month: 'short' });
+  const rows = Array.from({ length: SAT.MOCKS }, (_, k) => k + 1).filter((n) => mockOf(n) || SAT.mockDay(state, n) < SAT.endOf(state)).map((n) => {
+    const m = mockOf(n), date = day(m ? m.date : SAT.mockDay(state, n), { weekday: 'short', day: 'numeric', month: 'short' });
     if (!SAT.mocks[n - 1]) return `<li><div class="file">${art('clock')}<span class="name">Mock ${n}</span><span class="info"><span>${date}</span><span>Not written yet</span></span></div></li>`;
     return row(m ? 'check' : 'file', `#/mocks/${n}`, `Mock ${n}`, `<span>${date}</span><span>${!m ? (n === next ? 'Next' : 'Open') : m.scores ? `About ${total(m)}` : 'Voided'}</span>`);
   }).join('');
   const change = (m, k) => (k ? `${total(m) - total(scored[k - 1]) >= 0 ? '+' : '−'}${Math.abs(total(m) - total(scored[k - 1]))}` : '');
   return shell(`<h1>Weekly mocks</h1><p class="lead">A full test every Sunday, built only from hard questions. Each one has the same mix of skills, so you can compare them.</p>
+    <p>Every question is hard. If a section of yours is under about 600, take an official Bluebook practice test first.</p>
     ${scored.length ? `<h2>Your scores (estimates)</h2><div class="scroll"><table class="data"><thead><tr><th>Mock</th><th>Reading and Writing</th><th>Math</th><th>Total</th><th>Change</th><th>Exits</th></tr></thead><tbody>${scored.map((m, k) => `<tr><th scope="row">${m.n}</th><td>${m.scores[0]}</td><td>${m.scores[1]}</td><td><strong>${total(m)}</strong></td><td>${change(m, k)}</td><td>${m.exits.length}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <h2>Nine mocks</h2><ul class="files">${rows}</ul>`, '#/mocks');
+    <h2>Mocks before your test</h2><ul class="files">${rows}</ul>`, '#/mocks');
 }
 
 function agreementView(n) {
@@ -99,7 +100,7 @@ for (const type of ['copy', 'contextmenu']) document.addEventListener(type, (e) 
 const answerText = (q, given) => ((given ?? '') === '' ? 'Blank' : q.type === 'grid' ? esc(given) : LETTERS[given]);
 function reportView(m) {
   const prev = state.mocks.filter((x) => x.scores && x.n < m.n).at(-1), skills = SAT.mockSkills(m), modules = SAT.mocks[m.n - 1];
-  const low = m.scores && [...skills].sort((a, b) => a.right / a.of - b.right / b.of)[0], left = 1500 - (m.scores ? total(m) : 0);
+  const low = m.scores && [...skills].sort((a, b) => a.right / a.of - b.right / b.of)[0], goal = SAT.goal(state), left = goal - (m.scores ? total(m) : 0);
   const near = (x, by, min, max) => `${Math.max(min, x - by)} to ${Math.min(max, x + by)}`;
   const section = (name, k, of) => `<div><span>${name}</span><strong>${m.scores[k]}</strong><small>${near(m.scores[k], 50, 200, 800)}</small><small>${m.right[k]} of ${of} right</small></div>`;
   const bars = (name) => `<h3>${name}</h3><ul class="skills">${skills.filter((x) => x.c.section === name).map((x) => `<li><a href="#/bank/${x.c.id}">${esc(x.c.name)}</a><span>${x.right} of ${x.of}</span><i aria-hidden="true"><b style="width:${(100 * x.right) / x.of}%"></b></i></li>`).join('')}</ul>`;
@@ -107,7 +108,7 @@ function reportView(m) {
     return `<tr><th scope="row">${i + 1}</th><td>${esc(SAT.units[q.skill].name)}</td><td><span class="${ok ? 'ok' : 'no'}">${answerText(q, m.ans[id])}, ${ok ? 'right' : (m.ans[id] ?? '') === '' ? 'missed' : 'wrong'}</span></td><td>${q.type === 'grid' ? esc(q.answer[0]) : LETTERS[q.answer]}</td><td><a href="#/mocks/${m.n}/${id}" aria-label="Review question ${i + 1}">Review</a></td></tr>`; }).join('')}</tbody></table></div></details>`;
   return shell(`${crumbs([['#/mocks', 'Weekly mocks'], [null, `Mock ${m.n}`]])}<h1>Mock ${m.n} score report</h1>
     <section class="score">${m.scores ? `<h2>${day(m.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><div class="score-row"><div class="score-total"><span>Total, estimated</span><strong>${total(m)}</strong><small>${near(total(m), 80, 400, 1600)}</small>${prev ? `<small>${total(m) - total(prev) >= 0 ? '+' : '−'}${Math.abs(total(m) - total(prev))} since mock ${prev.n}</small>` : ''}</div>${section('Reading and Writing', 0, 54)}${section('Math', 1, 44)}</div>
-      <p>${left > 0 ? `${left} points to 1500.` : 'At or above 1500.'} This is an estimate, because every question here is hard and none has been tried on other students. Compare your mocks with each other. The Bluebook tests in your plan give the real number.</p>`
+      <p>${left > 0 ? `${left} points to ${goal}.` : `At or above ${goal}.`} This is an estimate, because every question here is hard and none has been tried on other students. Compare your mocks with each other. The Bluebook tests in your plan give the real number.</p>`
     : `<h2>${day(m.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><p class="lead"><strong>Voided.</strong> You left ${m.exits.length} times, so there is no score. You can still review every question.</p>`}</section>
     ${m.scores ? `<section><h2>Knowledge and skills</h2>${bars('Reading and Writing')}${bars('Math')}<p>Lowest: <strong>${esc(low.c.name)}</strong>. <a href="#/bank/${low.c.id}">Practice it in the question bank</a></p></section>` : ''}
     <section><h2>How you took it</h2><p>${m.exits.length ? `You left ${plural(m.exits.length, 'time')}: ${m.exits.map((e) => `${SAT.MODULES[e.part][0]}${e.secs ? ` (${clock(e.secs)} away)` : ''}`).join('; ')}.` : 'You stayed from start to finish.'}${m.shots ? ` Print Screen was pressed ${plural(m.shots, 'time')}.` : ''}</p>

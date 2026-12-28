@@ -1,15 +1,25 @@
 # Ayyuha SAT course
 
-A private-study SAT course: 39 classes over 10 weeks, original questions, a
+A private-study SAT course that plans itself around each student: original questions, a
 timed exam screen, attendance and an error log. No build step, no accounts.
 Progress is stored in the browser; use Settings > Backup to move or keep it.
 
 - Open `index.html`, or serve the folder with any static host.
 - `js/data/plan.js`: courses, unit notes, class order.
-- `js/data/q-*.js`: the question bank, 635 questions. Classes, the Question bank page and Campus all draw from it.
+- `js/data/q-*.js`: the question bank, 735 questions. Classes, the Question bank page and Campus all draw from it.
   Add each new file to `index.html` and `sw.js`.
 - `node --test tests/*.test.js` checks the logic and the banks;
   `python3 tools/check_algebra.py` recomputes every algebra answer.
+
+## Personal plan
+
+A new student picks a test date and days, then adds a score report, answers 16 questions, sits a full mock, or just starts.
+The site estimates a level in eight areas and fills the days before the test (48 classes at most) with the topics that are worth most.
+It plans again after every fourth class, mock or report. Levels are estimates for planning, not scores.
+
+- `js/level.js`: levels, targets, the plan and the report reader's text rules, with tests. `js/start.js`: the pages.
+- A report is read on the device: PDF text with pdf.js, screenshots with Tesseract. Both load only when a file is chosen. The file is not kept.
+- `js/data/q-math-basics.js`: easy and medium Math. `tools/make_math_basics.py` writes it, `tools/check_math_basics.py` answers it again from the printed text (needs sympy).
 
 ## Campus game
 
@@ -64,4 +74,4 @@ Look: adapted from github.com/OneUIProject/oneui-design (MIT, Copyright (c) 2022
 card corners, grouped lists, side menu, pill buttons and switches. No fonts, icons or images were copied.
 Rain: "Rain" by alex36917 (freesound.org/s/524605), edited by Porrumentzio for
 github.com/rafaelmardojai/blanket, CC BY; shortened and looped here.
-Fonts and KaTeX are under their own licenses in `vendor/`.
+Fonts, KaTeX, pdf.js (Apache 2.0, Mozilla) and Tesseract.js with its English data (Apache 2.0) are under their own licenses in `vendor/`.

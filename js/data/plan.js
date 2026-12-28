@@ -177,6 +177,6 @@ SAT.plan = [
   { kind: 'mockreview', name: 'Review practice test 1' }, again('inferences'), study('circles'), { kind: 'mock', name: 'Full practice test 2' },
   { kind: 'mockreview', name: 'Review practice test 2' }, again('evidence-data'), { kind: 'errors' },
 ];
-SAT.className = (c) => c.name || (c.kind === 'errors' ? 'Error log class' : SAT.units[c.unit].name);
+SAT.className = (c) => c.name || (c.kind === 'errors' ? 'Error log class' : c.kind === 'mixed' ? 'Mixed review' : SAT.units[c.unit].name);
 SAT.weekOfClass = (i) => Math.floor(i / 4) + 1;
 })();
