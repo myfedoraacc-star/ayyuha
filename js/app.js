@@ -118,7 +118,7 @@ const attendanceRow = (w) => `<ol class="attend">${SAT.attendance(state, w, toda
 function outline(cls) {
   const k = SAT.kind(cls);
   const n = SAT.setSize(state), min = (sec) => Math.round((n * sec) / 60);
-  return { set: [['Warm-up', '3 easier questions, no timer'], ['Notes', 'One page'], ['Timed set', `${n} questions, about ${min(SAT.courses[SAT.units[cls.unit]?.course]?.section === 'Math' ? 95 : 71)} minutes`], ['Review', 'Every miss']],
+  return { set: [['Warm-up', '3 easier questions, no timer'], ['Notes', 'One page and one problem solved'], ['Guided', '2 questions with hints'], ['Timed set', `${n} questions, about ${min(SAT.courses[SAT.units[cls.unit]?.course]?.section === 'Math' ? 95 : 71)} minutes`], ['Review', 'Every miss']],
     errors: [['Timed set', `${n} questions from your error log, then hard ones`], ['Review', 'Every miss']],
     mixed: [['Timed set', `${n} new questions from your weakest areas, about ${min(83)} minutes`], ['Review', 'Every miss']],
     mock: [['Full test', 'In the free Bluebook app, about 2 hours 15 minutes'], ['Log', 'Both section scores']],
@@ -244,7 +244,7 @@ function settingsView() {
   return shell(`<h1>Settings</h1><section><h2>Your test and plan</h2><p>${st.test ? `SAT on ${day(st.test, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : 'No test booked. The plan runs ten weeks.'}. Target ${SAT.goal(state)}.</p><div class="actions"><a class="btn" href="#/start/test">Change test, target or days</a></div></section>
     <section><h2>Timetable</h2><p>${state.plan ? 'Changing the days changes how many classes fit before your test.' : 'Four days fits the roadmap. Fewer days means some classes will not fit before the test.'}</p>
     <fieldset class="days switches"><legend class="sr">Class days</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" id="d${d}" data-day="${d}" ${st.days.includes(d) ? 'checked' : ''}>${DAYS[d]}</label>`).join('')}</fieldset>
-    <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label></section>
+    <label class="field">Class time<input type="time" data-set="time" value="${esc(st.time)}"></label><div class="actions"><button class="btn" data-act="calendar">Remind me: add classes to my calendar</button></div><p class="muted">Your calendar rings 10 minutes before each class. Add it again if you change your days or time.</p></section>
     ${window.EMBED ? '<p class="muted">Desmos and backup files work on the hosted site. The built-in calculator works everywhere.</p>' : `<section><h2>Desmos calculator</h2><p>The site has its own graphing calculator. To use Desmos in its place, as on the real test, get a free key at <a href="https://www.desmos.com/my-api" target="_blank" rel="noopener">desmos.com/my-api</a>. It stays in this browser.</p><form class="row" data-form="desmos"><label class="field grow">API key<input name="key" type="password" value="${esc(st.desmos)}" autocomplete="off" spellcheck="false"></label><button class="btn">Save key</button></form></section>
     <section><h2>Backup</h2><p>Your progress saves in this browser by itself. Download a copy each week, or to move to another device. Your Desmos key is never in it.</p><div class="actions"><button class="btn" data-act="export">Download backup</button><label class="btn">Restore backup<input class="sr" type="file" accept="application/json,.json" data-import></label></div><p id="set-msg" role="status"></p></section>`}
     <section><h2>Credits</h2><p>Look adapted from <a href="https://github.com/OneUIProject/oneui-design" target="_blank" rel="noopener">oneui-design</a> by Yanndroid and BlackMesa123, MIT licence.</p><p>Rain recording by <a href="https://freesound.org/people/alex36917/sounds/524605/" target="_blank" rel="noopener">alex36917</a>, edited by Porrumentzio for <a href="https://github.com/rafaelmardojai/blanket" target="_blank" rel="noopener">Blanket</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a>. Shortened and looped here.</p></section>
@@ -299,14 +299,17 @@ const ACTIONS = {
   'hl-clear': () => { delete active().hl[document.getElementById('ptext').dataset.q]; save(); paint(); },
   mark: () => { const s = state.session, id = s.ids[s.pos]; s.marked[id] = !s.marked[id]; save(); render(); },
   cross: (e, d) => {
-    const s = active(), id = (s.phase === 'warmup' ? s.warm : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
+    const s = active(), id = (s.phase === 'warmup' || s.phase === 'guided' ? untimed(s) : s.ids)[s.pos], k = +d.k, list = s.crossed[id] || [];
     s.crossed[id] = list.includes(k) ? list.filter((x) => x !== k) : [...list, k];
     if (s.crossed[id].includes(k) && String(s.ans[id]) === String(k)) delete s.ans[id];
     save(); paint(); document.querySelector(`.strike[data-k="${k}"]`)?.focus();
   },
-  'warm-check': () => { const s = state.session, id = s.warm[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today()); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.reasons, .explain')?.scrollIntoView({ block: 'nearest' }); },
-  'warm-next': () => { const s = state.session; if (++s.pos >= s.warm.length) { if (s.type === 'bank') return finish(); s.pos = 0; s.phase = 'notes'; closeCalc(); } save(); render(); scrollTo(0, 0); },
-  'begin-main': () => { state.session.phase = 'main'; save(); render(); scrollTo(0, 0); },
+  'warm-check': () => { const s = state.session, id = untimed(s)[s.pos]; if (!answered(s, id) || s.checked[id]) return; s.checked[id] = true; const ok = SAT.isRight(SAT.byId[id], s.ans[id]); SAT.record(state, id, ok, today(), !!s.hints?.[id]); document.getElementById('live').textContent = ok ? 'Correct' : 'Not correct'; save(); render(); document.querySelector('.reasons, .explain')?.scrollIntoView({ block: 'nearest' }); },
+  'warm-next': () => { const s = state.session; if (++s.pos >= untimed(s).length) { if (s.type === 'bank') return finish(); if (s.phase === 'guided') return ACTIONS['begin-main'](); s.pos = 0; s.phase = 'notes'; closeCalc(); } save(); render(); scrollTo(0, 0); },
+  'begin-guided': () => { state.session.phase = 'guided'; state.session.pos = 0; save(); render(); scrollTo(0, 0); },
+  hint: () => { const s = state.session, id = untimed(s)[s.pos]; (s.hints ||= {})[id] = (s.hints[id] || 0) + 1; save(); paint(); },
+  calendar: () => download(SAT.calendar(state, today()), 'sat-classes.ics', 'text/calendar'),
+  'begin-main': () => { state.session.phase = 'main'; state.session.pos = 0; save(); render(); scrollTo(0, 0); },
   submit: submitMain,
   'rev-prev': () => { state.session.pos--; save(); render(); }, 'rev-next': () => { state.session.pos++; save(); render(); },
   finish,
@@ -314,8 +317,9 @@ const ACTIONS = {
   'out-del': (e, d) => { state.session.out.misses.splice(+d.k, 1); save(); render(); },
   'outside-del': (e, d) => { state.outside.splice(+d.k, 1); save(); render(); },
   'drive-del': (e, d) => { delete state.settings.drive[d.id]; save(); render(); },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([SAT.portable(state)], { type: 'application/json' })); a.download = `ayyuha-sat-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
+  export: () => download(SAT.portable(state), `ayyuha-sat-${today()}.json`, 'application/json'),
 };
+const download = (text, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 document.addEventListener('click', (e) => {
   const a = window.EMBED && e.target.closest('a[href^="#/"]');
   if (a) { e.preventDefault(); return go(a.getAttribute('href')); }

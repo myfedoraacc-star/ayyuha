@@ -21,6 +21,13 @@ It plans again after every fourth class, mock or report. Levels are estimates fo
 - A report is read on the device: PDF text with pdf.js, screenshots with Tesseract. Both load only when a file is chosen. The file is not kept.
 - `js/data/q-math-basics.js`: easy and medium Math. `tools/make_math_basics.py` writes it, `tools/check_math_basics.py` answers it again from the printed text (needs sympy).
 
+## A class
+
+Warm-up (3 easier questions), notes with one problem solved step by step, two guided questions with hints, a timed set, then every miss.
+
+- `js/data/examples.js`: the solved problems, one per topic. Hints are the topic's own method steps. A question answered with a hint does not move the level.
+- `SAT.calendar` in `js/level.js`: the class days as a calendar file with a reminder.
+
 ## Campus game
 
 `game/` is a Rust game (WebGL 2, no engine) compiled to `campus/`. Classes earn

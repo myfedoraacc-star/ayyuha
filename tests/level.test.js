@@ -78,3 +78,18 @@ test('an old save keeps its course; making it personal keeps finished classes in
   const blank = S.newState(); delete blank.settings.start; assert.equal(S.clean(blank).settings.start, '', 'an empty old save goes through the setup');
 });
 test('missed weeks never reach the numbers that mocks use', () => { const s = make(flat(500), { test: '2027-12-04' }); assert.ok(Math.max(...S.missedWeeks(s, '2027-11-30').map((x) => x[0])) <= 20); });
+
+require('../js/data/examples.js');
+test('every topic has a worked example, and its answer names a choice when there are choices', () => {
+  for (const id in S.units) { const e = S.examples[id]; assert.ok(e && e.q && e.steps.length >= 3 && e.answer, id); if (e.choices) { assert.equal(new Set(e.choices).size, 4, id); assert.match(e.answer, /^[A-D]\b/, id); } }
+});
+test('guided questions are on the topic, not in the class already, and a hint keeps them out of the level', () => {
+  const s = make(flat(450));
+  for (const u in S.units) { const warm = S.pickWarmup(s, u, T), g = S.pickGuided(s, u, warm), ids = S.pickMain(s, u, 8, [...warm, ...g]); assert.ok(g.length === 2 && ids.length === 8 && g.every((id) => S.byId[id].skill === u && !ids.includes(id) && !warm.includes(id)), u); }
+  const id = S.pickGuided(s, 'systems', [])[0], before = S.levels(s).areas.algebra.level;
+  S.record(s, id, true, T, true); assert.equal(S.levels(s).areas.algebra.level, before); S.record(s, id, false, T); assert.equal(S.levels(s).areas.algebra.level, before);
+});
+test('the calendar has one event per class still to come, at the student\'s time', () => {
+  const s = make(flat(550)); s.settings.time = '23:50'; const c = S.calendar(s, T), n = c.match(/BEGIN:VEVENT/g).length;
+  assert.equal(n, s.plan.length); assert.equal(new Set(c.match(/UID:.*/g)).size, n); assert.match(c, /DTSTART:20270104T235000\r\nDTEND:20270105T002500/); assert.ok(c.endsWith('END:VCALENDAR\r\n'));
+});

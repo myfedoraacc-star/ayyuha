@@ -2,14 +2,15 @@
 const ui = { nav: false, check: false, hideTime: false, formulas: false, last: null };
 let tick = null;
 
-const newSession = (o) => ({ phase: 'main', warm: [], ids: [], pos: 0, ans: {}, marked: {}, crossed: {}, checked: {}, left: 0, ...o });
+const newSession = (o) => ({ phase: 'main', warm: [], guide: [], hints: {}, ids: [], pos: 0, ans: {}, marked: {}, crossed: {}, checked: {}, left: 0, ...o });
 
 function startClass(short) {
   const i = SAT.nextClass(state), cls = SAT.planOf(state)[i], kind = SAT.kind(cls), size = short ? 5 : SAT.setSize(state);
   const s = newSession({ type: kind, i, unit: cls.unit || null, short: !!short, day: today() });
   if (kind === 'set') {
     if (!short) s.warm = SAT.pickWarmup(state, cls.unit, today());
-    s.ids = SAT.pickMain(state, cls.unit, size, s.warm);
+    if (!short) s.guide = SAT.pickGuided(state, cls.unit, s.warm);
+    s.ids = SAT.pickMain(state, cls.unit, size, [...s.warm, ...s.guide]);
     s.phase = short ? 'main' : 'warmup';
   } else if (kind === 'errors') {
     s.ids = SAT.pickErrors(state, size, []);
@@ -45,7 +46,7 @@ const clock = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function sessionView() {
   const s = state.session;
   if (!s) return ui.last ? doneView() : (go('#/'), '');
-  return { warmup: warmupView, notes: notesView, main: examView, review: reviewView, outside: outsideView, break: breakView }[s.phase](s);
+  return { warmup: warmupView, guided: warmupView, notes: notesView, main: examView, review: reviewView, outside: outsideView, break: breakView }[s.phase](s);
 }
 
 const bar = (s, right = '') => `<header class="exam-bar"><div class="exam-title">${esc(sessionTitle(s))}</div>${s.phase === 'main' ? `
@@ -86,22 +87,28 @@ function explain(s, id) {
 
 const flagBtn = (id) => `<button class="link" data-act="flag" data-id="${id}">${state.flagged.includes(id) ? 'Question reported. Undo' : 'Report a problem with this question'}</button>`;
 
+// The untimed questions: the warm-up, the guided two, and practice from the bank.
+const untimed = (s) => (s.phase === 'guided' ? s.guide : s.warm);
 function warmupView(s) {
-  const id = s.warm[s.pos], q = SAT.byId[id], shown = s.checked[id];
-  const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><span>${s.type === 'bank' ? `${esc(SAT.units[q.skill].name)}, ${q.level}` : 'Warm-up, no timer'}</span></div>`;
-  const after = shown ? missedNow(s, id) + explain(s, id) + flagBtn(id) : '';
+  const list = untimed(s), guided = s.phase === 'guided', id = list[s.pos], q = SAT.byId[id], shown = s.checked[id];
+  const head = `<div class="q-head"><span class="num">${s.pos + 1}</span><span>${s.type === 'bank' ? `${esc(SAT.units[q.skill].name)}, ${q.level}` : guided ? 'Guided, no timer' : 'Warm-up, no timer'}</span></div>`;
+  const steps = SAT.units[q.skill].steps, given = guided ? s.hints[id] || 0 : 0;
+  const hints = guided && !shown ? `<div class="hints">${given ? `<ol class="steps">${steps.slice(0, given).map((x) => `<li>${rich(x)}</li>`).join('')}</ol>` : ''}${given < steps.length ? `<button class="btn" data-act="hint">${given ? 'Next hint' : 'Show a hint'}</button>` : ''}</div>` : '';
+  const after = shown ? missedNow(s, id) + explain(s, id) + flagBtn(id) : hints;
   return `<div class="exam">${bar(s, mathTools(id))}${ui.formulas && SAT.isMath(q) ? FORMULAS : ''}${questionBody(s, id, head, after)}
-    <footer class="exam-foot">${s.type === 'bank' ? '<button class="btn" data-act="finish">Finish now</button>' : '<span></span>'}<span class="muted">${s.pos + 1} of ${s.warm.length}</span><div>${shown
-    ? `<button class="btn primary" data-act="warm-next">${s.pos + 1 < s.warm.length ? 'Next' : s.type === 'bank' ? 'Finish' : 'Continue'}</button>`
+    <footer class="exam-foot">${s.type === 'bank' ? '<button class="btn" data-act="finish">Finish now</button>' : '<span></span>'}<span class="muted">${s.pos + 1} of ${list.length}</span><div>${shown
+    ? `<button class="btn primary" data-act="warm-next">${s.pos + 1 < list.length ? 'Next' : s.type === 'bank' ? 'Finish' : guided ? 'Begin timed set' : 'Continue'}</button>`
     : `${s.type === 'bank' ? '<button class="btn quiet" data-act="warm-next">Skip</button>' : ''}<button class="btn primary" id="check" data-act="warm-check" ${answered(s, id) ? '' : 'disabled'}>Check</button>`}</div></footer></div>`;
 }
 
-const notesBody = (u) => `<p class="lead"><mark>${rich(u.idea)}</mark></p><h2>Method</h2><ol class="steps">${u.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><h2>Traps to expect</h2><ul class="steps">${u.traps.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>`;
+const notesBody = (u) => `<p class="lead"><mark>${rich(u.idea)}</mark></p><h2>Method</h2><ol class="steps">${u.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><h2>Traps to expect</h2><ul class="steps">${u.traps.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>${example(SAT.examples[u.id])}`;
+// Try it first: the solution stays shut until it is opened.
+const example = (e) => `<h2>One solved step by step</h2><div class="example">${paras(e.q)}${e.choices ? `<ol class="abcd">${e.choices.map((c) => `<li>${rich(c)}</li>`).join('')}</ol>` : ''}<details><summary>Try it, then open the solution</summary><ol class="steps">${e.steps.map((x) => `<li>${rich(x)}</li>`).join('')}</ol><p><strong>Answer:</strong> ${rich(e.answer)}</p></details></div>`;
 
 function notesView(s) {
   const u = SAT.units[s.unit];
   return `${bar(s)}<main class="page notes"><h1>${esc(u.name)}</h1>${notesBody(u)}
-    <div class="actions"><button class="btn primary big" data-act="begin-main">Begin timed set</button><span class="muted">${plural(s.ids.length, 'question')}, ${clock(s.left)}</span></div></main>`;
+    <div class="actions">${s.guide?.length ? `<button class="btn primary big" data-act="begin-guided">Try ${s.guide.length === 1 ? 'one' : 'two'} with hints</button><button class="link" data-act="begin-main">Skip to the timed set</button>` : `<button class="btn primary big" data-act="begin-main">Begin timed set</button><span class="muted">${plural(s.ids.length, 'question')}, ${clock(s.left)}</span>`}</div></main>`;
 }
 
 function examView(s) {

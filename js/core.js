@@ -127,9 +127,10 @@ SAT.addLog = (state, what, note = '', t = Date.now()) => {
 };
 
 // A missed question leaves the log after two right answers in a row.
-SAT.record = (state, qid, right, today) => {
+// helped: a hint was used, so the first try says nothing about the level.
+SAT.record = (state, qid, right, today, helped) => {
   const a = state.answers[qid] || { tries: 0 };
-  state.answers[qid] = { right, date: today, tries: a.tries + 1, ...(a.tries ? { first: a.first ?? (a.tries === 1 ? a.right : undefined), on: a.on || a.date } : { first: right, on: today }) };
+  state.answers[qid] = { right, date: today, tries: a.tries + 1, ...(a.tries ? { first: a.first ?? (a.tries === 1 ? a.right : undefined), on: a.on || a.date } : { first: right, on: today }), ...(a.helped || (helped && !a.tries) ? { helped: true } : {}) };
   const m = state.misses[qid];
   if (!right) state.misses[qid] = { date: today, reason: '', streak: 0 };   // the reason is asked again on every miss
   else if (m && ++m.streak >= 2) delete state.misses[qid];
@@ -332,6 +333,12 @@ SAT.pickWarmup = (state, unit, today) => {
   return easy.slice(0, 3 - due.length).concat(due).map((q) => q.id);
 };
 
+// Two on the topic, a little below the student's level, to solve with hints before the timed set.
+SAT.pickGuided = (state, unit, skip) => {
+  const level = SAT.levels(state).topics[unit].level - 60;
+  const rank = (q) => (state.answers[q.id] ? 1e3 : 0) + Math.abs(SAT.hardness(q) - level);
+  return SAT.usable(state).filter((q) => q.skill === unit && !skip.includes(q.id)).sort((a, b) => rank(a) - rank(b)).slice(0, 2).map((q) => q.id);
+};
 SAT.pickMain = (state, unit, count, skip) => {
   const course = SAT.units[unit].course, order = (q) => SAT.LEVELS.indexOf(q.level);
   // New ones on the topic first, then its easy ones, then new ones from the same course, and only then repeats.
@@ -406,7 +413,7 @@ SAT.clean = (s) => {
   s.mocks = Array.isArray(s.mocks) ? s.mocks.filter((x) => SAT.mocks[x.n - 1]) : [];
   SAT.openMocks(s);
   if (s.session?.type === 'official') s.session = null;   // classes on another site are gone
-  if (s.session && ![...s.session.warm, ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
+  if (s.session && ![...s.session.warm, ...(s.session.guide || []), ...s.session.ids].every((id) => SAT.byId[id])) s.session = null;
   return s;
 };
 

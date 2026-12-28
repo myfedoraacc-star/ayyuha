@@ -50,7 +50,7 @@ function planReady() {
     ${known ? `<section><h2>Most of your time goes here</h2><ul class="skills">${first.map((a) => `<li><span>${esc(nameOf(a))}</span><span>${plural(per[a], 'class', 'classes')}</span>${levelBar(lv.areas[a].level)}</li>`).join('')}</ul></section>${less.length ? `<p>No classes for now: ${esc(topicList(less))}. ${less.length > 1 ? 'They are' : 'It is'} near your target already, and mixed reviews keep checking.</p>` : ''}`
     : '<p>It starts balanced. After every fourth class it moves toward the areas where you lose points.</p>'}
     ${spareWeeks()}<h2>Your first four</h2><ol class="outline">${plan.slice(0, 4).map((c) => `<li><strong>${esc(SAT.className(c))}</strong><span>${c.unit ? esc(nameOf(SAT.units[c.unit].course)) : ''}</span></li>`).join('')}</ol>
-    <div class="actions"><button class="btn primary big" data-act="start">Start class ${SAT.nextClass(state) + 1} now</button><a class="btn big" href="#/">Later</a></div>`, '');
+    <div class="actions"><button class="btn primary big" data-act="start">Start class ${SAT.nextClass(state) + 1} now</button><a class="btn big" href="#/">Later</a></div><p><button class="link" data-act="calendar">Remind me: add classes to my calendar</button></p>`, '');
 }
 
 function startStep(f, v) {

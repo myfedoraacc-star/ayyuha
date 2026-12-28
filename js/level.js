@@ -18,7 +18,7 @@ SAT.hardness = (q) => D[q.level] ?? 670;
 const move = (l, q, right, n) => Math.min(800, Math.max(200, l + Math.max(12, 240 / (n + 2)) * ((right ? 1 : 0) - (0.2 + 0.8 / (1 + Math.exp((SAT.hardness(q) - l) / 80))))));
 const AREAS = () => Object.keys(SAT.courses);
 const topicsOf = (area) => Object.values(SAT.units).filter((u) => u.course === area);
-SAT.firstTries = (state) => Object.entries(state.answers).map(([id, a]) => ({ q: SAT.byId[id], right: a.first ?? (a.tries === 1 ? a.right : undefined), on: a.on || a.date }))
+SAT.firstTries = (state) => Object.entries(state.answers).map(([id, a]) => ({ q: SAT.byId[id], right: a.helped ? undefined : a.first ?? (a.tries === 1 ? a.right : undefined), on: a.on || a.date }))
   .filter((a) => a.q && SAT.units[a.q.skill] && a.right !== undefined && a.on >= (state.level.since || '')).sort((a, b) => a.on.localeCompare(b.on));
 // { areas: { id: { level, n } }, topics: { id: { level, n } } }
 SAT.levels = (state) => {
@@ -155,3 +155,12 @@ SAT.readReport = (texts) => {
   return found;
 };
 })();
+
+// The class days still to come as a calendar file. Times have no zone, so they ring at the student's own clock.
+// The uid is the date, so adding the file again updates a class instead of doubling it.
+SAT.calendar = (state, today) => {
+  const [h, m] = (state.settings.time || '10:00').split(':').map(Number), two = (n) => String(n).padStart(2, '0');
+  const left = Math.max(0, SAT.planOf(state).length - Math.max(0, SAT.nextClass(state))), at = (d, min) => `${SAT.addDays(d, Math.floor(min / 1440)).replace(/-/g, '')}T${two(Math.floor(min / 60) % 24)}${two(min % 60)}00`;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ayyuha//SAT classes//EN', ...SAT.slotsLeft(state, today).slice(0, left).flatMap((d) => ['BEGIN:VEVENT', `UID:${d}@ayyuha-sat`, `DTSTAMP:${today.replace(/-/g, '')}T000000Z`,
+    `DTSTART:${at(d, h * 60 + m)}`, `DTEND:${at(d, h * 60 + m + 35)}`, 'SUMMARY:SAT class', 'DESCRIPTION:Open rngsat.vercel.app and press Start class.', 'URL:https://rngsat.vercel.app', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:SAT class in 10 minutes', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n');
+};
