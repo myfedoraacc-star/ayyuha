@@ -372,7 +372,9 @@ function pickTopic() {
   const [page, topic] = route().slice(2).split('/');
   if (page === 'bank' && (SAT.units[topic] || SAT.courses[topic])) Object.assign(bank, { topic, levels: [], show: 'all', rows: 20 });
 }
-function routeChanged() { closeCalc(); document.body.classList.remove('menu'); pickTopic(); if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0); }
+function routeChanged() { closeCalc(); document.body.classList.remove('menu'); pickTopic(); if (route() !== '#/class') ui.last = null; ui.nav = ui.check = false; render(); scrollTo(0, 0);
+  document.body.classList.remove('enter-page'); void document.body.offsetWidth; document.body.classList.add('enter-page');   // a new page eases in, an update of the same page does not
+  setTimeout(() => document.body.classList.remove('enter-page'), 400); }
 addEventListener('hashchange', () => { if (!window.EMBED) routeChanged(); });
 document.addEventListener('selectionchange', showHlButton);
 // Keep the selection when the button is pressed.

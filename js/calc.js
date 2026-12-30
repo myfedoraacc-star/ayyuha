@@ -131,7 +131,7 @@ function openCalcPanel(body) {
   function draw() {
     const w = width(), h = height(), r = Math.min(devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = '12px "Noto Sans", sans-serif';
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = '12px Inter, sans-serif';
     const raw = view.w / (w / 55), mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((s) => s >= raw), lineAt = (a, b, c, d, color, lw) => { g.strokeStyle = color; g.lineWidth = lw; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
     const ax = Math.min(Math.max(X(0), 0), w), ay = Math.min(Math.max(Y(0), 0), h);
     for (let k = Math.ceil(x0() / step); k * step <= x1(); k++) { lineAt(X(k * step), 0, X(k * step), h, '#e6e7ea', 1); }

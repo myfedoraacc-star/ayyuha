@@ -78,8 +78,9 @@ and every exit is counted; the third voids the mock. The score is an estimate (`
 `js/calc.js` is a small graphing calculator that needs no key and works offline. With a Desmos key in Settings, Desmos takes its place.
 
 Not affiliated with College Board. SAT is a trademark of College Board.
-Look: adapted from github.com/OneUIProject/oneui-design (MIT, Copyright (c) 2022 Yanndroid & BlackMesa123):
-card corners, grouped lists, side menu, pill buttons and switches. No fonts, icons or images were copied.
+Look: hairlines, soft depth, a see-through title bar and compact controls, like a desktop app. It began from
+github.com/OneUIProject/oneui-design (MIT, Copyright (c) 2022 Yanndroid & BlackMesa123). No fonts, icons or images were copied
+from either. The interface font is the system's own on Apple devices and Inter (SIL Open Font License) elsewhere.
 Rain: "Rain" by alex36917 (freesound.org/s/524605), edited by Porrumentzio for
 github.com/rafaelmardojai/blanket, CC BY; shortened and looped here.
 Fonts, KaTeX, pdf.js (Apache 2.0, Mozilla) and Tesseract.js with its English data (Apache 2.0) are under their own licenses in `vendor/`.
