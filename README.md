@@ -6,7 +6,7 @@ Progress is stored in the browser; use Settings > Backup to move or keep it.
 
 - Open `index.html`, or serve the folder with any static host.
 - `js/data/plan.js`: courses, unit notes, class order.
-- `js/data/q-*.js`: the question bank, 735 questions. Classes, the Question bank page and Campus all draw from it.
+- `js/data/q-*.js`: the question bank, 1,274 questions. Classes, the Question bank page and Campus all draw from it.
   Add each new file to `index.html` and `sw.js`.
 - `node --test tests/*.test.js` checks the logic and the banks;
   `python3 tools/check_algebra.py` recomputes every algebra answer.
@@ -20,6 +20,7 @@ It plans again after every fourth class, mock or report. Levels are estimates fo
 - `js/level.js`: levels, targets, the plan and the report reader's text rules, with tests. `js/start.js`: the pages.
 - A report is read on the device: PDF text with pdf.js, screenshots with Tesseract. Both load only when a file is chosen. The file is not kept.
 - `js/data/q-math-basics.js`: easy and medium Math. `tools/make_math_basics.py` writes it, `tools/check_math_basics.py` answers it again from the printed text (needs sympy).
+- `js/data/q-math-hard.js`: 448 hard Math questions from 56 patterns, written by `tools/make_math_hard.py` and answered again from the printed text by `tools/check_math_hard.py`. `js/data/q-verbal-hard.js`: 91 written by hand.
 
 ## A class
 

@@ -2,6 +2,7 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Course text is ours and may hold <em>; a "<" inside math must not start a tag.
 const rich = (s) => String(s).replace(/\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/g, (m) => m.replace(/&/g, '&amp;').replace(/</g, '&lt;'))
+  .replace(/\\\((?:(?!\\\)).){1,24}\\\)[.,;:?]/g, '<span class="nb">$&</span>')   // a full stop must not wrap away from a short formula
   .replace(/_{4,}/g, '<span class="blank" role="img" aria-label="blank"></span>');
 const paras = (s) => rich(s).split(/\n\n+/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 const typeset = (el) => window.renderMathInElement && renderMathInElement(el, {

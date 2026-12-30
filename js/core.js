@@ -339,14 +339,18 @@ SAT.pickGuided = (state, unit, skip) => {
   const rank = (q) => (state.answers[q.id] ? 1e3 : 0) + Math.abs(SAT.hardness(q) - level);
   return SAT.usable(state).filter((q) => q.skill === unit && !skip.includes(q.id)).sort((a, b) => rank(a) - rank(b)).slice(0, 2).map((q) => q.id);
 };
+// A math question without its numbers and formulas. Verbal questions share a stem, so their text counts.
+SAT.wording = (q) => (q.passage || '') + q.q.replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\d[\d.,]*/g, '#');
 SAT.pickMain = (state, unit, count, skip) => {
   const course = SAT.units[unit].course, order = (q) => SAT.LEVELS.indexOf(q.level);
   // New ones on the topic first, then its easy ones, then new ones from the same course, and only then repeats.
   // In a personal plan, the ones nearest the student's level come before easy or hard ones.
   const level = state.plan && SAT.levels(state).topics[unit].level + 30;
   const rank = (q) => (q.skill !== unit ? (state.answers[q.id] ? 4 : 2) : state.answers[q.id] ? 3 : !state.plan && q.level === 'easy' ? 1 : 0) + (level ? Math.abs(SAT.hardness(q) - level) / 700 : 0);
-  return SAT.usable(state).filter((q) => SAT.units[q.skill].course === course && !skip.includes(q.id))
-    .sort((a, b) => rank(a) - rank(b)).slice(0, count).sort((a, b) => order(a) - order(b)).map((q) => q.id);
+  // Each further question that differs only in its numbers moves back a little, so a class is not one problem many times.
+  const twins = {}, place = new Map(), ok = SAT.usable(state).filter((q) => SAT.units[q.skill].course === course && !skip.includes(q.id)).sort((a, b) => rank(a) - rank(b));
+  for (const q of ok) { const w = SAT.wording(q); place.set(q, rank(q) + 0.3 * (twins[w] = (twins[w] ?? -1) + 1)); }
+  return ok.sort((a, b) => place.get(a) - place.get(b)).slice(0, count).sort((a, b) => order(a) - order(b)).map((q) => q.id);
 };
 
 SAT.pickErrors = (state, count, skip) => {

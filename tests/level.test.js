@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert');
 global.SAT = require('../js/core.js');
 require('../js/data/plan.js'); require('../js/level.js'); require('../js/data/q-information-ideas.js'); require('../js/data/q-algebra.js');
 for (const f of ['verbal', 'math', 'verbal-2', 'math-2']) require(`../js/data/q-game-${f}.js`);
-require('../js/data/q-math-basics.js');
+require('../js/data/q-math-basics.js'); require('../js/data/q-math-hard.js'); require('../js/data/q-verbal-hard.js');
 for (let n = 1; n <= 9; n++) require(`../js/data/mock-${n}.js`);
 const S = global.SAT, T = '2027-01-04', DAYS = [1, 2, 4, 6];
 const make = (prior, o = {}) => { const s = S.newState(); if (prior) S.setReport(s, prior, T); S.setUp(s, { test: '2027-03-06', goal: 1500, days: DAYS, ...o }, T); return s; };

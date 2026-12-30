@@ -3,7 +3,7 @@ global.SAT = require('../js/core.js');
 require('../js/data/plan.js'); require('../js/level.js'); require('../js/data/q-information-ideas.js'); require('../js/data/q-algebra.js');
 require('../js/data/cases.js');
 for (const f of ['verbal', 'math', 'verbal-2', 'math-2']) require(`../js/data/q-game-${f}.js`);
-require('../js/data/q-math-basics.js');
+require('../js/data/q-math-basics.js'); require('../js/data/q-math-hard.js'); require('../js/data/q-verbal-hard.js');
 const S = global.SAT;
 
 test('timetable: 39 classes, all before test day, one per planned class', () => {
@@ -49,6 +49,13 @@ test('every site class gets 3 warm-ups and 12 different questions; short gets 5'
   }
   assert.ok(S.plan.every((c) => !c.unit || S.kind(c) === 'set'), 'no class sends you to another site for its questions');
 });
+test('a class is not the same problem with new numbers', () => {
+  const s = S.newState();
+  for (const u of Object.values(S.units).filter((u) => S.courses[u.course].section === 'Math')) {
+    const n = {}; for (const id of S.pickMain(s, u.id, 8, [])) { const w = S.wording(S.byId[id]); n[w] = (n[w] || 0) + 1; }
+    assert.ok(Math.max(...Object.values(n)) <= 2, `${u.id}: ${JSON.stringify(n)}`);
+  }
+});
 test('old misses return in warm-ups; reported questions never appear', () => {
   const s = S.newState(), [a, b] = S.pickMain(s, 'systems', 2, []);
   S.record(s, a, false, '2027-01-01'); S.record(s, b, false, '2027-01-01'); s.flagged = [b];
@@ -74,7 +81,7 @@ const checkQuestion = (q) => {
   q.wrong.forEach((w, k) => assert.equal(!!w, k !== q.answer, q.id));
 };
 test('question bank is well formed', () => {
-  assert.equal(S.questions.length, 735); assert.equal(Object.keys(S.byId).filter((id) => !id.startsWith("case:")).length, 735);
+  assert.equal(S.questions.length, 1274); assert.equal(Object.keys(S.byId).filter((id) => !id.startsWith("case:")).length, 1274);
   for (const q of S.questions) {
     assert.ok(S.units[q.skill] && S.LEVELS.includes(q.level) && q.q && q.why, q.id);
     if (q.type === 'grid') assert.ok(q.answer.length && q.answer.every((a) => !Number.isNaN(S.toNumber(a))) && q.trap, q.id);
@@ -121,14 +128,14 @@ test('the Desmos key never leaves, and merging loses no work', () => {
 });
 test('the question bank filters by topic, difficulty and progress', () => {
   const s = S.newState(), f = (o) => S.find(s, { topic: '', levels: [], show: 'all', ...o });
-  assert.equal(f({}).length, 735);
+  assert.equal(f({}).length, 1274);
   assert.ok(f({ topic: 'algebra', levels: ['hard'] }).every((q) => S.units[q.skill].course === 'algebra' && q.level === 'hard'));
   assert.equal(S.LEVELS.reduce((n, l) => n + f({ topic: 'transitions', levels: [l] }).length, 0), f({ topic: 'transitions' }).length);
   for (const u of Object.keys(S.units)) assert.ok(f({ topic: u }).length >= 8, u);
   const [a, b, c] = f({ topic: 'circles' }).map((q) => q.id);
   S.record(s, a, true, '2027-01-01'); S.record(s, b, false, '2027-01-01'); s.flagged = [c];
   assert.deepEqual(f({ show: 'done' }).map((q) => q.id).sort(), [a, b].sort()); assert.deepEqual(f({ show: 'missed' }).map((q) => q.id), [b]);
-  assert.equal(f({ show: 'new' }).length, 732); assert.ok(!f({}).some((q) => q.id === c));
+  assert.equal(f({ show: 'new' }).length, 1271); assert.ok(!f({}).some((q) => q.id === c));
 });
 
 const trapped = (n, k = 2) => { const s = S.newState(); S.questions.filter((q) => q.type !== 'grid').slice(0, n).forEach((q) => { S.record(s, q.id, false, '2026-12-28'); S.setReason(s, q.id, k); }); return s; };
