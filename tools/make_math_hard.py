@@ -272,6 +272,160 @@ def melted():
     r, k = ri(2, 6), pick(2, 3, 4, 5); Rb = r*k
     return rf"A solid metal sphere with radius {Rb} centimeters is melted, and all of the metal is used to make identical solid spheres with radius {r} centimeters. How many of the smaller spheres are made?", k**3, rf"Entering \({k}\) or \({k*k}\). The volume changes by the cube of the ratio of the radii.", rf"The radii are in the ratio \(\frac{{{Rb}}}{{{r}}} = {k}\), so the volumes are in the ratio \({k}^3 = {k**3}\).", F(Rb**3, r**3) == k**3
 
+# ---------- second batch: 34 more patterns. Add new ones after these, so that the ids above stay the same.
+@t('systems', 'hard')
+def tickets2():
+    a, b = ri(4, 12), ri(13, 25); x, y = ri(15, 60), ri(15, 60); N, V = x+y, a*x+b*y; w = pick(('child tickets', 'adult tickets', 'tickets to a play'), ('standard seats', 'reserved seats', 'seats at a concert'), ('paperbacks', 'hardcovers', 'books at a fair'))
+    return f"A group sold {N} {w[2]} for a total of ${n(V)}. Some were {w[0]} at ${a} each, and the rest were {w[1]} at ${b} each. How much of the total, in dollars, came from the {w[1]}?".replace('{,}', ','), b*y, [(a*x, f"This is the amount from the {w[0]}."), (y, f"This is how many {w[1]} were sold. Multiply by the price."), (F(V, 2), "Split the money evenly between the two kinds.")], rf"Let \(y\) be the number of {w[1]}: \({a}({N} - y) + {b}y = {n(V)}\), so \({b-a}y = {n(V-a*N)}\) and \(y = {y}\). They brought in \({b}({y}) = {n(b*y)}\) dollars.", x != y and V % 2 == 0 and [q for q in range(N+1) if a*(N-q)+b*q == V] == [y]
+@t('linear-functions', 'expert', True)
+def tableconst():
+    m_, b = pick(2, 3, 4, 5, -2, -3), ri(-9, 12); k, d = ri(2, 9), ri(2, 5); e = d+ri(1, 5)
+    return rf"The function \(f\) is linear. If \(f(k) = {m_*k+b}\) and \(f(k + {d}) = {m_*(k+d)+b}\), where \(k\) is a constant, what is the value of \(f(k + {e})\)?", m_*(k+e)+b, rf"Adding the change of \({m_*d}\) again. That is the change for {d} units, and from \(k + {d}\) to \(k + {e}\) is {e-d}.", rf"The slope is \(\frac{{{m_*(k+d)+b} - ({m_*k+b})}}{{{d}}} = {m_}\). From \(k\) to \(k + {e}\), \(f\) changes by \({m_}({e}) = {m_*e}\), so \(f(k + {e}) = {m_*k+b} {pl(m_*e)} = {m_*(k+e)+b}\).", e != 2*d and F(m_*(k+d)-m_*k, d)*e+m_*k+b == m_*(k+e)+b
+@t('linear-one-var', 'hard')
+def chunk():
+    a, c, k, u = ri(5, 12), ri(2, 4), ri(2, 9), ri(2, 9); D = (a-c)*u; m_ = ri(2, 5)
+    return rf"If \({a}(x + {k}) = {c}(x + {k}) + {D}\), what is the value of \({m_}x + {m_*k}\)?", m_*u, [(u, rf"This is the value of \(x + {k}\). The question asks for {m_} times that."), (u-k, r"This is the value of \(x\)."), (m_*(u-k), rf"This is the value of \({m_}x\), without the {m_*k}.")], rf"Treat \(x + {k}\) as one quantity: \({a-c}(x + {k}) = {D}\), so \(x + {k} = {u}\). Then \({m_}x + {m_*k} = {m_}(x + {k}) = {m_*u}\).", u != k and a*u == c*u+D
+@t('linear-two-var', 'hard')
+def shiftline():
+    m_, b, h, k = sg()*ri(2, 5), sg()*ri(1, 9), ri(1, 5), ri(1, 8); v = b-m_*h-k
+    return rf"In the xy-plane, the line \(y = {li(m_,b)}\) is translated {h} units to the right and {k} units down. What is the y-coordinate of the y-intercept of the resulting line?".replace(' 1 units', ' 1 unit'), v, [(b-k, "Moved the line down but not to the right. A sideways move also changes where it crosses the y-axis."), (b+m_*h-k, f"Moved the line {h} to the left."), (b-m_*h+k, f"Moved the line up and not down.")], rf"Moving right {h} replaces \(x\) with \(x - {h}\), and moving down {k} subtracts {k}: \(y = {m_}(x - {h}) {pl(b)} - {k}\). At \(x = 0\), \(y = {-m_*h} {pl(b)} - {k} = {v}\).", m_*(0-h)+b-k == v
+@t('inequalities', 'hard')
+def region():
+    a, b, c, d = ri(1, 4), ri(-6, 4), ri(1, 4), ri(3, 12)
+    def ok_(p): return p[1] > a*p[0]+b and p[1] <= -c*p[0]+d
+    P = [(x, y) for x in range(-6, 7) for y in range(-9, 13)]; both = [p for p in P if ok_(p)]; first = [p for p in P if p[1] > a*p[0]+b and not p[1] <= -c*p[0]+d]; sec = [p for p in P if p[1] <= -c*p[0]+d and not p[1] >= a*p[0]+b]; edge = [p for p in P if p[1] == a*p[0]+b and p[1] <= -c*p[0]+d]
+    s = lambda p: rf"\(({p[0]}, {p[1]})\)"; A, B, C, D = R.choice(both or [(0, 0)]), R.choice(first or [(0, 0)]), R.choice(sec or [(0, 0)]), R.choice(edge or [(0, 0)])
+    return rf"\[y > {li(a,b)}\]\[y \le {li(-c,d)}\]"+"\n\n"+rf"Which point \((x, y)\) is a solution to the given system of inequalities in the xy-plane?", s(A), [(s(B), "This satisfies the first inequality but not the second."), (s(C), "This satisfies the second inequality but not the first."), (s(D), "This is on the line of the first inequality. The sign > leaves out the points of the line itself.")], rf"Substitute \({s(A)[2:-2]}\). The first inequality gives \({A[1]} > {a*A[0]+b}\) and the second gives \({A[1]} \le {-c*A[0]+d}\). Both are true.", b != 0 and both and first and sec and edge and [ok_(p) for p in (A, B, C, D)] == [True, False, False, False]
+@t('inequalities', 'expert', True)
+def average():
+    k, T_ = ri(4, 7), ri(80, 92); got = [ri(68, 99) for _ in range(k)]; r_ = 2; need = T_*(k+r_)-sum(got); mx = 100; least = need-mx
+    ok = 55 < least < 99 and need > 0
+    return rf"A student's scores on the first {k} of {k+r_} tests are {', '.join(map(str, got))}. Each test is scored from 0 to {mx}. What is the least score that the student can get on test {k+1} and still have a mean of at least {T_} for all {k+r_} tests?", least, rf"Splitting the points still needed evenly between the last two tests. For the least score on test {k+1}, assume the greatest score, {mx}, on test {k+2}.", rf"A mean of {T_} on {k+r_} tests needs \({T_}({k+r_}) = {T_*(k+r_)}\) points. The first {k} give {sum(got)}, so the last two must give at least {need}. If test {k+2} gives {mx}, test {k+1} must give at least \({need} - {mx} = {least}\).", ok and min(z for z in range(101) if (sum(got)+z+100) >= T_*(k+r_)) == least
+@t('nonlinear-equations', 'hard')
+def factora():
+    p, q = pick((2, 3), (3, 2), (2, 5), (3, 5), (4, 3), (3, 4), (5, 2), (2, 7), (5, 3)); r_ = ri(1, 7); a, b, c = p, p*r_-q, -q*r_; s = F(q, p)
+    return rf"What is the positive solution to \({q2(a,b,c)} = 0\)?", s, [(q, rf"Did not divide by {p}. The factor is \({p}x - {q}\)."), (r_, rf"The other factor is \(x + {r_}\), which gives a negative solution."), (F(p, q), "Upside down.")], rf"Factor: \(({p}x - {q})(x + {r_}) = 0\). So \(x = {n(s)}\) or \(x = -{r_}\), and the positive solution is \({n(s)}\).", b != 0 and gcd(gcd(a, b), c) == 1 and a*s*s+b*s+c == 0 and q != r_
+@t('nonlinear-equations', 'expert', True)
+def quartic():
+    a, b = sorted(R.sample(range(1, 9), 2)); S_, P_ = a*a+b*b, a*a*b*b
+    return rf"What is the greatest solution to \(x^4 - {S_}x^2 + {P_} = 0\)?", b, rf"Entering \({b*b}\). That is a value of \(x^2\), not of \(x\).", rf"Let \(u = x^2\): \(u^2 - {S_}u + {P_} = (u - {a*a})(u - {b*b}) = 0\). So \(x^2 = {a*a}\) or \(x^2 = {b*b}\), and the greatest solution is \(x = {b}\).", max(z for z in range(-20, 20) if z**4-S_*z*z+P_ == 0) == b
+@t('nonlinear-equations', 'expert')
+def excluded():
+    a, b = ri(2, 9), ri(1, 9)      # (x^2 + (b-a) x) / (x - a) = a b / (x - a)  ->  (x - a)(x + b) = 0, x = a excluded
+    return rf"\[\frac{{x^2 {pl(b-a)}x}}{{x - {a}}} = \frac{{{a*b}}}{{x - {a}}}\]"+"\n\n"+"What are all the solutions to the given equation?", rf"\(-{b}\) only", [(rf"\({a}\) only", rf"\(x = {a}\) makes both denominators 0, so it cannot be a solution."), (rf"\(-{b}\) and \({a}\)", rf"Both solve the equation after the denominators are removed, but \(x = {a}\) makes them 0."), ("There are no solutions.", rf"Only \(x = {a}\) has to be rejected. The other value works.")], rf"Multiply by \(x - {a}\), where \(x \ne {a}\): \(x^2 {pl(b-a)}x - {a*b} = 0\), or \((x - {a})(x + {b}) = 0\). The value {a} makes the denominators 0, so \(x = -{b}\) is the only solution.", abs(b-a) > 1 and F(b*b-(b-a)*b, -b-a) == F(a*b, -b-a)
+@t('nonlinear-equations', 'hard', True)
+def sumx():
+    a, b, c, m_, k = ri(1, 4), sg()*ri(2, 12), ri(-9, 9), sg()*ri(1, 6), ri(-9, 20); B, C = b-m_, c-k; D = B*B-4*a*C; s = F(-B, a)
+    return rf"In the xy-plane, the graphs of \(y = {q2(a,b,c)}\) and \(y = {li(m_,k)}\) intersect at two points. What is the sum of the x-coordinates of the two points?", s, rf"Using \(-\frac{{b}}{{a}}\) with the \(b\) of the parabola alone. The line's slope must be subtracted first.", rf"Set the expressions equal: \({q2(a,B,C)} = 0\). The sum of the solutions is \(-\frac{{{B}}}{{{a}}} = {n(s)}\).", D > 0 and B != 0 and C != 0 and s.denominator in (1, 2) and near((-B+rt(D))/(2*a)+(-B-rt(D))/(2*a), s)
+@t('nonlinear-functions', 'hard')
+def halflife():
+    h, k, a = pick(3, 4, 5, 6, 8, 10, 12), ri(3, 5), pick(1, 3, 5, 7); A0 = a*2**k*pick(5, 10); what, u = pick(('A sample of a radioactive substance', 'days'), ('A dose of a medicine in the blood', 'hours'), ('A sample of a dye that is left in the light', 'weeks')); T_ = h*k
+    return rf"{what} has a mass of {n(A0)} milligrams, and the mass is halved every {h} {u}. After how many {u} is the mass {n(F(A0,2**k))} milligrams?".replace('{,}', ','), T_, [(k, f"This is how many times the mass is halved. Each halving takes {h} {u}."), (h*2**(k-1) if k != 3 else h*(k+1), "Multiplied the time by a power of 2. The time grows by the same amount for each halving."), (h*(k-1), "Counted one halving too few.")], rf"\(\frac{{{n(A0)}}}{{{n(F(A0,2**k))}}} = {2**k} = 2^{k}\), so the mass is halved {k} times. That takes \({k}({h}) = {T_}\) {u}.", F(A0, 2**k)*2**k == A0
+@t('nonlinear-functions', 'hard', True)
+def compose():
+    a, b, c, x = ri(2, 5), sg()*ri(1, 9), ri(1, 9), ri(1, 5); g = a*x+b; v = g*g-c
+    return rf"The functions \(f\) and \(g\) are defined by \(f(x) = x^2 - {c}\) and \(g(x) = {li(a,b)}\). What is the value of \(f(g({x}))\)?", v, rf"Entering \({a*(x*x-c)+b}\), the value of \(g(f({x}))\). The inner function, \(g\), comes first.", rf"\(g({x}) = {a}({x}) {pl(b)} = {g}\). Then \(f({g}) = ({g})^2 - {c} = {v}\).", abs(g) > 1 and v != a*(x*x-c)+b and (lambda z: z*z-c)((lambda z: a*z+b)(x)) == v
+@t('nonlinear-functions', 'expert')
+def heightmax():
+    t0, h0 = ri(2, 6), ri(1, 20)*2; v = 32*t0; H = 16*t0*t0+h0
+    return rf"The function \(h(t) = -16t^2 + {v}t + {h0}\) gives the height, in feet, of a ball \(t\) seconds after it is thrown. What is the greatest height, in feet, that the ball reaches?", H, [(H-h0, f"Left out the height of {h0} feet from which the ball is thrown."), (t0, "This is the time, in seconds, at which the ball is highest."), (v*t0+h0, rf"Left out the term \(-16t^2\).")], rf"The greatest height is at \(t = -\frac{{{v}}}{{2(-16)}} = {t0}\). Then \(h({t0}) = -16({t0*t0}) + {v}({t0}) + {h0} = {H}\).", max(-16*z*z+v*z+h0 for z in range(20)) == H
+@t('nonlinear-functions', 'expert', True)
+def remainder():
+    a, r_, b, c = ri(1, 4), sg()*ri(1, 15), sg()*ri(1, 6), sg()*ri(1, 9); d = r_-(a**3+b*a*a+c*a)
+    return rf"The function \(p\) is defined by \(p(x) = x^3 {'+' if b > 0 else '-'} {cx(abs(b),'x^2')} {'+' if c > 0 else '-'} {cx(abs(c))} + d\), where \(d\) is a constant. When \(p(x)\) is divided by \(x - {a}\), the remainder is \({r_}\). What is the value of \(d\)?", d, rf"Using \(p(-{a})\). The remainder on division by \(x - {a}\) is \(p({a})\).", rf"The remainder is \(p({a})\): \({a**3} {pl(b*a*a)} {pl(c*a)} + d = {r_}\), so \({a**3+b*a*a+c*a} + d = {r_}\) and \(d = {d}\).", d != 0 and a**3+b*a*a+c*a != 0 and all(((z**3+b*z*z+c*z+d)-r_) % (z-a) == 0 for z in range(a+1, a+30))
+@t('equivalent-expressions', 'hard')
+def square():
+    a, h, k = ri(2, 5), sg()*ri(1, 6), sg()*ri(1, 20); B, C = -2*a*h, a*h*h+k
+    return rf"The expression \({q2(a,B,C)}\) is equivalent to \({a}(x - h)^2 + k\), where \(h\) and \(k\) are constants. What is the value of \(k\)?", k, [(C, "This is the constant in the first expression. Part of it belongs to the square."), (C-h*h, rf"Subtracted \({h*h}\) without multiplying it by {a}, the number in front of the square."), (C+a*h*h, rf"Added \({a*h*h}\) where it must be subtracted.")], rf"\({a}(x^2 {pl(F(B,a))}x) {pl(C)}\). Completing the square adds \({h*h}\) inside, which is \({a}({h*h}) = {a*h*h}\) in all, so subtract it: \({a}(x {pl(-h)})^2 {pl(C)} - {a*h*h}\). So \(k = {k}\).", C != 0 and abs(B) > 1 and all(a*z*z+B*z+C == a*(z-h)**2+k for z in range(9))
+@t('equivalent-expressions', 'hard')
+def factorof():
+    k, p, q = ri(2, 5), ri(2, 9), ri(2, 9); A, B, C = k, k*(q-p), -k*p*q
+    return rf"Which of the following is a factor of \({q2(A,B,C)}\)?", rf"\(x + {q}\)", [(rf"\(x - {q}\)", rf"At \(x = {q}\) the expression is not 0, so this is not a factor. The sign is reversed."), (rf"\(x + {p}\)", rf"At \(x = -{p}\) the expression is not 0. The sign is reversed: \(x - {p}\) is a factor."), (rf"\(x - {p*q}\)", rf"{p*q} is the product of the two numbers. It is not one of them.")], rf"Take out {k}: \({k}(x^2 {pl(q-p)}x - {p*q}) = {k}(x - {p})(x + {q})\). So \(x + {q}\) is a factor.", abs(q-p) > 1 and all(A*z*z+B*z+C != 0 for z in (q, -p, p*q)) and A*q*q-B*q+C == 0
+@t('equivalent-expressions', 'hard')
+def rearrange():
+    form = pick(0, 1, 2); k = ri(2, 9)
+    Q_ = [rf"\(T = \frac{{{k}m}}{{m + p}}\)", rf"\(S = {k}(a + bn)\)", rf"\(V = \sqrt{{\frac{{{k}E}}{{m}}}}\)"][form]
+    v, vs = [('m', r'\(T\) and \(p\)'), ('n', r'\(S\), \(a\), and \(b\)'), ('E', r'\(V\) and \(m\)')][form]
+    good = [rf"\(m = \frac{{pT}}{{{k} - T}}\)", rf"\(n = \frac{{S - {k}a}}{{{k}b}}\)", rf"\(E = \frac{{mV^2}}{{{k}}}\)"][form]
+    bad = [[(rf"\(m = \frac{{pT}}{{T - {k}}}\)", "The sign of the denominator is reversed."), (rf"\(m = \frac{{T}}{{{k} - p}}\)", rf"Treated \(m + p\) as if it were only \(p\) after dividing by \(m\)."), (rf"\(m = \frac{{T + p}}{{{k}}}\)", "Added p to T where the denominator had to be multiplied by T.")],
+      [(rf"\(n = \frac{{S - a}}{{{k}b}}\)", rf"The {k} multiplies \(a\) as well."), (rf"\(n = \frac{{S}}{{{k}b}} - a\)", rf"Subtracted \(a\) after dividing by \(b\), but \(a\) is not multiplied by \(b\)."), (rf"\(n = {k}(S - a)b\)", "Multiplied where it is necessary to divide.")],
+      [(rf"\(E = \frac{{mV}}{{{k}}}\)", r"Did not square \(V\) when removing the square root."), (rf"\(E = \frac{{(mV)^2}}{{{k}}}\)", rf"Squared \(m\) too, but \(m\) is already inside the square root."), (rf"\(E = \frac{{{k}V^2}}{{m}}\)", rf"Turned \(\frac{{{k}}}{{m}}\) the wrong way when dividing by it.")]][form]
+    why = [rf"Multiply by \(m + p\): \(Tm + Tp = {k}m\). Collect the terms with \(m\): \(pT = ({k} - T)m\). Divide by \({k} - T\).", rf"Expand: \(S = {k}a + {k}bn\). Subtract \({k}a\) and divide by \({k}b\).", rf"Square both sides: \(V^2 = \frac{{{k}E}}{{m}}\). Multiply by \(m\) and divide by {k}."][form]
+    return rf"The equation {Q_} relates the positive quantities in it. Which equation correctly expresses \({v}\) in terms of {vs}?", good, bad, why, True
+@t('percentages', 'expert', True)
+def pretax():
+    p, d, x = ri(4, 40)*10, pick(10, 15, 20, 25, 30, 40), pick(5, 8, 10); f_ = F(p*(100-d)*(100+x), 10000); w = pick('coat', 'tent', 'guitar', 'printer', 'bicycle')
+    return f"The price of a {w} is reduced by {d}%. A sales tax of {x}% is then added to the reduced price, and the customer pays ${float(f_):.2f}. What was the price of the {w}, in dollars, before the reduction?", p, f"Undoing the changes by adding {d}% and subtracting {x}% of the final amount. The percents were not taken of that amount.", rf"Let \(p\) be the price: \(p({(100-d)/100:g})({(100+x)/100:g}) = {float(f_):.2f}\). So \(p = \frac{{{float(f_):.2f}}}{{{(100-d)*(100+x)/10000:g}}} = {p}\).", f_*100 == int(f_*100) and f_/(F(100-d, 100)*F(100+x, 100)) == p
+@t('percentages', 'hard')
+def reverse():
+    q = pick(25, 60, 50, 100, 150, 300, 400); v = F(100*q, 100+q); w = pick(('The population of Alton', 'the population of Brill'), ('The cost of plan A', 'the cost of plan B'), ('The mass of crate X', 'the mass of crate Y')); f = lambda z: rf"\({float(z):g}\%\)"
+    return f"{w[0]} is {q}% greater than {w[1]}. {w[1][0].upper()+w[1][1:]} is what percent less than {w[0][0].lower()+w[0][1:]}?", f(v), [(f(q), "The same difference is compared with a different, larger number, so the percent is not the same."), (f(100-v), "This is what percent the smaller is of the larger, not how much less it is."), (f(F(q, 2)), "Halved the percent. There is no reason to.")], rf"Let the smaller be 100 and the larger {100+q}. The difference, {q}, as a percent of the larger is \(\frac{{{q}}}{{{100+q}}} = {float(v):g}\%\).", F(100+q)*(1-v/100) == 100 and float(v)*10 == int(float(v)*10)
+@t('ratios', 'expert')
+def roundtrip():
+    a, b = pick((30, 60), (40, 60), (20, 30), (12, 24), (15, 30), (10, 15), (24, 40), (30, 45), (36, 60), (20, 60)); D = a*b//gcd(a, b)*pick(1, 2); v = F(2*a*b, a+b); w = pick('A cyclist rides', 'A van drives', 'A train travels', 'A boat sails')
+    return f"{w} from one town to another at an average speed of {a} kilometers per hour and returns along the same route at an average speed of {b} kilometers per hour. What is the average speed for the whole trip, in kilometers per hour?", v, [(F(a+b, 2), "Averaged the two speeds. More time is spent at the slower speed, so it counts for more."), (F(a*b, a+b), "Used the distance one way with the time for both ways."), (b-a, "This is the difference between the speeds.")], rf"Let the distance be \(d\). The total time is \(\frac{{d}}{{{a}}} + \frac{{d}}{{{b}}} = \frac{{{n(F(a+b,gcd(a,b)))}d}}{{{a*b//gcd(a,b)}}}\), and the total distance is \(2d\). The average speed is \({n(v)}\).", v == F(2*D)/(F(D, a)+F(D, b))
+@t('ratios', 'hard')
+def flow():
+    g_, m_, L_ = ri(2, 12), ri(3, 9), 3.8; V = pick(6, 8, 9, 12, 15, 20)*g_*pick(5, 10); mins = F(V, g_); w = pick('A tank', 'A pool', 'A pond')
+    return f"{w} holds {n(V)} gallons of water. A pump removes water at a rate of {g_} gallons per minute, and at the same time a pipe adds water at a rate of {g_*30} gallons per hour. If the {w[2:]} is full when both start, after how many minutes is it empty?".replace('{,}', ','), 2*mins, [(mins, "Left out the water that the pipe adds."), (F(2*V, 3*g_), "Added the two rates. The pipe works against the pump."), (F(V, 1)/abs(g_-g_*30) if g_ else 0, "Subtracted gallons per hour from gallons per minute without converting.")], rf"The pipe adds \(\frac{{{g_*30}}}{{60}} = {n(F(g_,2))}\) gallons per minute, so the water falls by \({g_} - {n(F(g_,2))} = {n(F(g_,2))}\) gallons per minute. It takes \({n(V)} \div {n(F(g_,2))} = {n(2*mins)}\) minutes.", F(V, 1)-2*mins*(g_-F(g_*30, 60)) == 0
+@t('one-var-data', 'hard')
+def twogroups():
+    a, b = ri(8, 24), ri(8, 24); M, m1 = ri(60, 85), ri(55, 90); m2 = F((a+b)*M-a*m1, b); w = pick(('morning', 'evening', 'class'), ('first', 'second', 'group'), ('red', 'blue', 'team'))
+    return f"The {a} members of the {w[0]} {w[2]} have a mean score of {m1}. When their scores are combined with those of the {b} members of the {w[1]} {w[2]}, the mean of all {a+b} scores is {M}. What is the mean score of the {w[1]} {w[2]}?", m2, [(2*M-m1, "Treated the two groups as if they were the same size."), (F(a*m1+b*M, a+b), f"Used {M} as the mean of the second group. It is the mean of both together."), (F((a+b)*M-a*m1, a+b), f"Divided by all {a+b} people, not by the {b} in the {w[1]} {w[2]}.")], rf"All {a+b} scores add to \({a+b}({M}) = {n((a+b)*M)}\), and the first {a} add to \({a}({m1}) = {n(a*m1)}\). The rest add to \({n((a+b)*M-a*m1)}\), and \({n((a+b)*M-a*m1)} \div {b} = {n(m2)}\).", a != b and m1 != M and m2.denominator == 1 and 40 < m2 < 100 and F(a*m1+b*m2, a+b) == M
+@t('one-var-data', 'hard')
+def outlier():
+    l = sorted(R.sample(range(10, 60), 9)); up = ri(3, 9)*9; w = pick('prices, in dollars, of nine books', 'ages of nine players', 'times, in minutes, of nine runs')
+    f = lambda a, b, c: f"The median {a}, the mean {b}, and the range {c}."
+    return f"The list shows the {w}: {', '.join(map(str, l))}. If the greatest value is increased by {up}, how do the median, mean, and range change?", f("does not change", f"increases by {up//9}", f"increases by {up}"), [(f("does not change", f"increases by {up}", f"increases by {up}"), f"The sum rises by {up}, but the mean is the sum divided by 9."), (f(f"increases by {up//9}", f"increases by {up//9}", f"increases by {up}"), "The median is the middle value, and the middle value stays the same."), (f("does not change", f"increases by {up//9}", "does not change"), "The range is the greatest value minus the least, and the greatest value has changed.")], rf"The fifth of the nine values is still {l[4]}, so the median does not change. The sum rises by {up}, so the mean rises by \(\frac{{{up}}}{{9}} = {up//9}\). The greatest value rises by {up} and the least stays, so the range rises by {up}.", True
+@t('probability', 'expert', True)
+def addred():
+    r_, T_, k = ri(3, 12), ri(15, 40), ri(3, 20); p0, p1 = F(r_, T_), F(r_+k, T_+k); c = pick('red', 'green', 'white')
+    return rf"A bag holds {T_} marbles, and the probability of drawing a {c} marble at random is \({n(p0)}\). How many {c} marbles must be added to the bag so that the probability of drawing a {c} marble is \({n(p1)}\)?", k, rf"Adding the marbles to the {c} ones but not to the total. Both numbers rise.", rf"There are \({n(p0)}({T_}) = {r_}\) {c} marbles. If \(k\) are added, \(\frac{{{r_} + k}}{{{T_} + k}} = {n(p1)}\). So \({p1.denominator}({r_} + k) = {p1.numerator}({T_} + k)\), which gives \(k = {k}\).", p0.denominator < 13 and p1.denominator < 13 and [z for z in range(200) if F(r_+z, T_+z) == p1] == [k]
+@t('two-var-data', 'hard')
+def whichmodel():
+    a, r_ = ri(2, 9)*pick(2, 4, 10), pick(F(3, 2), 2, F(1, 2), 3); x = [0, 1, 2, 3]; y = [a*F(r_)**i for i in x]; d = y[1]-y[0]; s = lambda v: rf"\(y = {v}\)"; rr = f"{float(r_):g}"
+    return "The table shows four values of \\(x\\) and their corresponding values of \\(y\\). Which equation could represent the relationship between \\(x\\) and \\(y\\)?", s(rf"{a}({rr})^x"), [(s(rf"{li(F(d),a)}") if d.denominator == 1 else s('0'), rf"This fits the first two rows only. The change in \(y\) is not the same from row to row."), (s(rf"{rr}({a})^x"), rf"At \(x = 0\) this gives \({rr}\), not {a}. The two numbers have changed places."), (s(rf"{a} + {rr}^x"), rf"At \(x = 0\) this gives {a+1}. The power must be multiplied, not added.")], rf"Each time \(x\) rises by 1, \(y\) is multiplied by \({rr}\): the relationship is exponential. At \(x = 0\), \(y = {a}\), so \(y = {a}({rr})^x\).", all(v.denominator == 1 for v in y) and y[2]-y[1] != d and d.denominator == 1, {"kind": "table", "title": "", "unit": "", "head": ["\\(x\\)", "\\(y\\)"], "rows": [[i, int(v)] for i, v in zip(x, y)]} if all(v.denominator == 1 for v in y) else {}
+@t('statistics', 'hard')
+def tagged():
+    t_, s_, k = ri(4, 15)*10, ri(5, 12)*10, ri(3, 12); N_ = F(t_*s_, k); w = pick(('fish', 'a lake', 'caught'), ('turtles', 'a bay', 'caught'), ('beetles', 'a field', 'collected'))
+    return f"A biologist marks {t_} {w[0]} in {w[1]} and lets them go. A week later, {s_} {w[0]} are {w[2]} at random, and {k} of them are marked. Based on this sample, which is the best estimate of the total number of {w[0]} in the {w[1][2:]}?", N_, [(t_*k, f"Multiplied the marked {w[0]} by the number of marked ones in the sample. Use the proportion."), (t_+s_-k, f"This counts only the {w[0]} that the biologist has handled."), (F(s_*k*10, 1), "Did not use the number that were marked at the start.")], rf"In the sample, \(\frac{{{k}}}{{{s_}}} = {n(F(k,s_))}\) are marked. If the same is true of all \(N\), \(\frac{{{t_}}}{{N}} = {n(F(k,s_))}\) and \(N = {n(N_)}\).", N_.denominator == 1 and N_ > 2*t_ and F(t_, 1)/N_ == F(k, s_)
+@t('circles', 'hard')
+def radians():
+    r_, (nu, de) = ri(3, 18), pick((1, 6), (1, 4), (1, 3), (2, 3), (3, 4), (5, 6), (5, 4), (7, 6), (4, 3)); th = F(nu, de); L = r_*th; tx = rf"\frac{{{'' if nu == 1 else nu}\pi}}{{{de}}}"; s = lambda v: rf"\({n(v) if v != 1 else ''}\pi\)"
+    return rf"In a circle with radius {r_}, a central angle measures \({tx}\) radians. What is the area of the sector formed by this angle?", s(L*r_/2), [(s(L), "This is the length of the arc."), (s(L*r_), rf"Left out the \(\frac{{1}}{{2}}\) in \(\frac{{1}}{{2}}r^2\theta\)."), (s(F(r_*r_)), "This is the area of the whole circle.")], rf"The angle is \({tx} \div 2\pi = {n(th/2)}\) of a full turn. The circle has area \({r_*r_}\pi\), so the sector has area \({n(th/2)}({r_*r_}\pi) = {s(L*r_/2)[2:-2]}\).", (L*r_/2).denominator == 1 and L.denominator == 1 and L*r_/2 == F(r_*r_)*th/2 and r_ != 2 and 1 not in (L, L*r_/2)
+@t('circles', 'hard')
+def inscribedangle():
+    a = ri(20, 80); b = ri(20, 80)
+    return rf"Points \(A\), \(B\), and \(C\) lie on a circle with center \(O\). Segment \(AC\) is a diameter, and the measure of angle \(BAC\) is \({a}^\circ\). What is the measure, in degrees, of angle \(BOC\)?", 2*a, [(a, r"The angle at the center is twice the angle at \(A\) on the circle."), (90-a, r"This is angle \(ACB\)."), (180-2*a, r"This is angle \(AOB\).")], rf"\(OA = OB\), so angle \(ABO\) is also \({a}^\circ\). Angle \(BOC\) is outside triangle \(AOB\) at \(O\), so it equals \({a} + {a} = {2*a}\).", 180-(180-2*a) == 2*a and len({2*a, a, 90-a, 180-2*a}) == 4
+@t('circles', 'expert')
+def diameterends():
+    h, k, a, b = ri(-6, 6), ri(-6, 6), ri(1, 7), ri(1, 7); r2 = a*a+b*b; P_, Q_ = (h-a, k-b), (h+a, k+b); s = lambda u, v, w: rf"\((x {pl(-u)})^2 + (y {pl(-v)})^2 = {w}\)"
+    return rf"In the xy-plane, the endpoints of a diameter of a circle are \(({P_[0]}, {P_[1]})\) and \(({Q_[0]}, {Q_[1]})\). Which equation represents the circle?", s(h, k, r2), [(s(h, k, 4*r2), "Used the length of the diameter in place of the radius."), (s(-h, -k, r2), "The signs of the center are reversed. The equation subtracts its coordinates."), (s(Q_[0], Q_[1], r2), "Used an endpoint of the diameter as the center.")], rf"The center is the midpoint, \(({h}, {k})\). The square of the radius is the square of the distance from the center to an endpoint: \({a}^2 + {b}^2 = {r2}\).", h != 0 and k != 0 and all((x-h)**2+(y-k)**2 == r2 for x, y in (P_, Q_))
+@t('angles-triangles', 'hard', True)
+def trianglealg():
+    x, a, b, c = ri(8, 25), ri(2, 4), ri(1, 3), ri(1, 5); A, B = a*x-ri(1, 15), b*x+ri(5, 30); C = 180-A-B; d = C-c*x
+    return rf"The measures of the angles of a triangle are \(({li(a,A-a*x)})^\circ\), \(({li(b,B-b*x)})^\circ\), and \(({li(c,d)})^\circ\). What is the measure, in degrees, of the largest angle?", max(A, B, C), rf"Entering \({x}\), the value of \(x\). Put it back into each expression.", rf"The angles add to 180: \({li(a+b+c,180-(a+b+c)*x)} = 180\), so \(x = {x}\). The angles are \({A}^\circ\), \({B}^\circ\), and \({C}^\circ\).", min(A, B, C) > 15 and d != 0 and -60 < d < 60 and A+B+C == 180 and len({A, B, C}) == 3
+@t('angles-triangles', 'hard')
+def polygon():
+    k = pick(5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36); I_ = 180-F(360, k); r_ = I_/F(360, k)
+    return rf"In a regular polygon, the measure of each interior angle is \({n(I_)}^\circ\). How many sides does the polygon have?", k, [(k-2, rf"This is the number of triangles into which the polygon can be cut, \(n - 2\)."), (F(360)/I_ if (F(360)/I_).denominator < 9 else k+2, "Divided 360 by the interior angle. It is the exterior angles that add to 360."), (2*k, "Divided 720 by the exterior angle. The exterior angles add to 360.")], rf"Each exterior angle is \(180 - {n(I_)} = {n(180-I_)}\). The exterior angles add to 360, so there are \(360 \div {n(180-I_)} = {k}\) sides.", (k-2)*180 == k*I_ and I_.denominator == 1 and k != 6
+@t('right-triangles', 'hard')
+def equilateral():
+    s_ = ri(2, 15)*2; A = F(s_*s_, 4); s = lambda v: rf"\({n(v) if v != 1 else ''}\sqrt{{3}}\)"
+    return rf"The area of an equilateral triangle is \({n(A) if A != 1 else ''}\sqrt{{3}}\) square units. What is the height of the triangle?", s(F(s_, 2)), [(s(s_), rf"The side is \({s_}\). The height is \(\frac{{\sqrt{{3}}}}{{2}}\) of the side."), (rf"\({s_}\)", "This is the length of a side."), (rf"\({s_//2}\)", "This is half of a side, the short leg of the right triangle that the height makes.")], rf"With side \(s\), the area is \(\frac{{\sqrt{{3}}}}{{4}}s^2\), so \(s^2 = {n(4*A)}\) and \(s = {s_}\). The height is the longer leg of a 30-60-90 triangle with hypotenuse {s_}: \({n(F(s_,2)) if s_ > 2 else ''}\sqrt{{3}}\).", s_ > 2 and near(s_*(s_/2*rt(3))/2, float(A)*rt(3))
+@t('right-triangles', 'hard')
+def tanrect():
+    a, b, c = pick((3, 4, 5), (5, 12, 13), (8, 15, 17), (7, 24, 25), (20, 21, 29)); k = ri(2, 5)
+    return rf"In rectangle \(ABCD\), \(AB = {b*k}\) and the length of diagonal \(AC\) is \({c*k}\). What is the value of \(\tan \angle CAB\)?", F(a, b), [(F(b, a), r"Upside down. This is the tangent of angle \(ACB\)."), (F(a, c), "This is the sine of the angle."), (F(b, c), "This is the cosine of the angle.")], rf"Triangle \(ABC\) has a right angle at \(B\), so \(BC = \sqrt{{{c*k}^2 - {b*k}^2}} = {a*k}\). The tangent of angle \(CAB\) is \(\frac{{BC}}{{AB}} = \frac{{{a*k}}}{{{b*k}}} = {n(F(a,b))}\).", a*a+b*b == c*c
+@t('area-volume', 'expert')
+def displaced():
+    R_, r_ = pick((6, 3), (8, 6), (4, 3), (10, 6), (5, 3), (12, 6), (9, 6), (12, 9), (18, 9), (15, 6), (15, 9), (9, 3)); h = F(4*r_**3, 3*R_*R_)
+    return rf"A cylinder with a radius of {R_} centimeters is partly filled with water. A solid ball with a radius of {r_} centimeters is lowered into it and sinks until the water covers it completely. No water spills. By how many centimeters does the water level rise?", h, [(F(4*r_**2, R_*R_), "Used the surface area of the ball. The water that is pushed up equals its volume."), (F(r_**3, R_*R_), rf"Left out the factor \(\frac{{4}}{{3}}\) in the volume of the ball."), (2*r_, "This is the height of the ball. The water spreads over the whole width of the cylinder.")], rf"The ball has volume \(\frac{{4}}{{3}}\pi({r_})^3 = {4*r_**3//3}\pi\). Spread over the base of the cylinder, \({R_*R_}\pi\), it raises the water by \(\frac{{{4*r_**3//3}}}{{{R_*R_}}} = {n(h)}\) centimeters.", R_ > r_ and r_ % 3 == 0 and near(4/3*pi*r_**3, pi*R_*R_*float(h))
+@t('area-volume', 'hard', True)
+def trapezoid():
+    a, h, c = pick((3, 4, 5), (4, 3, 5), (5, 12, 13), (12, 5, 13), (8, 6, 10), (6, 8, 10), (8, 15, 17), (9, 12, 15)); s_ = ri(4, 20); b = s_+2*a
+    return rf"In a trapezoid, the parallel sides have lengths {s_} and {b}, and each of the other two sides has length {c}. What is the area of the trapezoid?", (s_+b)*h//2, rf"Using {c}, the slanted side, as the height. The height is a leg of a right triangle whose hypotenuse is {c}.", rf"The longer side sticks out by \(\frac{{{b} - {s_}}}{{2}} = {a}\) at each end. The height is \(\sqrt{{{c}^2 - {a}^2}} = {h}\), and the area is \(\frac{{{s_} + {b}}}{{2}}({h}) = {(s_+b)*h//2}\).", a*a+h*h == c*c and s_*h+a*h == (s_+b)*h//2
+
 def build():
     out, seen, no = [], set(), 1
     for skill, level, grid, f in T:

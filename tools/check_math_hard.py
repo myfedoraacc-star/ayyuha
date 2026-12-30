@@ -9,12 +9,19 @@ def P(z):
     z = re.sub(r"\\sqrt\[(\d+)\]\{(.+?(?:\*\*\d+)?)\}", r"((\2)**Q(1,\1))", z); z = re.sub(r"\\sqrt\{(.+?)\}", r"sqrt(\1)", z)
     z = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/Q(1)/(\2))", z); z = re.sub(r"\|(.+?)\|", r"Abs(\1)", z).replace(r"\cdot", "*").replace("{", "(").replace("}", ")")
     z = re.sub(r"(\d)\s*([a-z(])", r"\1*\2", re.sub(r"sqrt|Abs|Q|pi", lambda m: "@"+m[0], z)).replace("@", "") if "sqrt" not in z and "Abs" not in z and "Q" not in z else re.sub(r"(\d)([xy])", r"\1*\2", z)
-    z = re.sub(r"\b([ab])x\b", r"\1*x", re.sub(r"\)\s*\(", ")*(", z)).replace("kx", "k*x").strip().lstrip("*"); z = re.sub(r"^-\*pi", "-pi", z)
+    z = re.sub(r"\b([ab])x\b", r"\1*x", re.sub(r"\)\s*\(", ")*(", z)).replace("kx", "k*x").strip().lstrip("*").replace("(*pi", "(pi"); z = re.sub(r"^-\*pi", "-pi", z); z = re.sub(r"(\d)(sqrt)", r"\1*\2", z)
     return sympify(z, locals=dict(x=x, y=y, k=k, c=c, a=a, b=b, t=t, p=p, pi=pi, sqrt=sqrt, Abs=Abs, Q=Q), rational=True)
 def eq(z): l, g = z.split("="); return P(l)-P(g)
 def roots(e, v=x): return sorted(solveset(e, v, S.Reals))
 def ans(q):
     T = q["q"]; M = re.findall(r"\\\((.+?)\\\)", T); D = re.findall(r"\\\[(.+?)\\\]", T); N = [Q(v) for v in re.findall(r"-?\d+(?:\.\d+)?", re.sub(r"(\d),(\d{3})", r"\1\2", T))]; has = lambda w: w in T; f = q.get("figure")
+    if has("system of inequalities"): l, g = [z.replace(r"\le", "<").split(">" if ">" in z else "<")[1] for z in D]; return "point", (P(l), P(g))
+    if has("all the solutions"): l, g = D[0].split("="); den = denom(together(P(l))); return "set", sorted(z for z in range(-30, 31) if den.subs(x, z) != 0 and P(l).subs(x, z) == P(g).subs(x, z))
+    if has("is a factor of"): return "factor", P(M[0])
+    if has("relates the positive quantities"): return "formula", M[0]
+    if has("how do the median, mean, and range change"): L = [int(z) for z in re.search(r": ([\d, ]+)\.", T)[1].split(",")]; u = int(N[-1]); K = L[:-1]+[L[-1]+u]; w = lambda z: f"increases by {z}" if z else "does not change"; return "text", f"The median {w(sorted(K)[4]-L[4])}, the mean {w(Q(sum(K)-sum(L), 9))}, and the range {w(max(K)-min(K)-max(L)+min(L))}."
+    if has("four values of"): return "rows", f["rows"]
+    if has("endpoints of a diameter"): return "ends", (eval(M[0]), eval(M[1]))
     if has("solutions to") and has("frac{1}{r}"): R = solve(eq(M[0]), x); return simplify(1/R[0]+1/R[1])
     if has("two distinct real"): R = solve(eq(M[0]), x); return simplify(R[0]**2+R[1]**2)
     if has("no real solutions"): v = M[1]; e = eq(M[0].replace(v+"x", "k*x")); return max(z for z in range(-300, 300) if not solveset(e.subs(k, z), x, S.Reals))
@@ -70,6 +77,34 @@ def ans(q):
     if has("cube B"): return sqrt(N[0]*N[1]/6)**3
     if has("inscribed"): return pi*N[0]**2-2*N[0]**2
     if has("melted"): return (N[0]/N[1])**3
+    if has("A group sold"): n, V, i, j = N; return j*(V-i*n)/(j-i)
+    if has("f(k +"): v = [Q(z) for z in re.findall(r"= (-?\d+)\\\)", T)]; d, e = [Q(z) for z in re.findall(r"f\(k \+ (\d+)\)", T)]; return v[0]+(v[1]-v[0])/d*e
+    if T.startswith("If \\(") and has("+") and len(M) == 2 and "x" in M[1]: return P(M[1]).subs(x, solve(eq(M[0]), x)[0])
+    if has("is translated"): h, d = [Q(z) for z in re.findall(r"translated (\d+) units? to the right and (\d+)", T)[0]]; return P(M[0].split("=")[1]).subs(x, -h)-d
+    if has("scores on the first"): sc = [int(z) for z in re.search(r"tests are ([\d, ]+)\.", T)[1].split(",")]; k0, tot = N[0], N[1]; return tot*N[-2]-sum(sc)-100
+    if has("positive solution"): return max(roots(eq(M[0])))
+    if has("greatest solution"): return max(roots(eq(M[0])))
+    if has("intersect at two points"): R = solve(P(M[0].split("=")[1])-P(M[1].split("=")[1]), x); return simplify(sum(R))
+    if has("is halved every"): A0, h, A1 = N; return h*log(A0/A1, 2)
+    if has("f(g("): f1, g1 = P(M[2].split("=")[1]), P(M[3].split("=")[1]); return f1.subs(x, g1.subs(x, N[-1]))
+    if has("greatest height"): e = P(M[0].split("=")[1]); return e.subs(t, solve(diff(e, t), t)[0])
+    if has("the remainder is"): e = P(M[1].split("=")[1].replace("+ d", "")); return Q(re.search(r"remainder is \\\((-?\d+)", T)[1])-e.subs(x, Q(re.search(r"by \\\(x - (\d+)", T)[1]))
+    if has("(x - h)^2 + k"): e = P(M[0]); return e.subs(x, solve(diff(e, x), x)[0])
+    if has("sales tax"): d, z, f1 = N; return f1/((100-d)*(100+z)/10000)
+    if has("is what percent less than"): return 100-10000/(100+N[0])
+    if has("average speed for the whole trip"): return 2*N[0]*N[1]/(N[0]+N[1])
+    if has("gallons per hour"): V, i, j = N; return V/(i-j/60)
+    if has("combined with those"): i, m1, j, n, m = N; return (n*m-i*m1)/j
+    if has("bag holds"): p0, p1 = P(M[0]), P(M[1]); return solve(p0*N[0]+k-p1*(N[0]+k), k)[0]
+    if has("biologist marks"): return N[0]*N[1]/N[2]
+    if has("radians"): return P(M[0])*N[0]**2/2
+    if has("angle \\(BOC\\)"): return 2*Q(re.search(r"(\d+)\^\\circ", T)[1])
+    if has("angles of a triangle"): e = [P(z.replace(r"^\circ", "")) for z in M]; X = solve(sum(e)-180, x)[0]; return max(z.subs(x, X) for z in e)
+    if has("regular polygon"): return 360/(180-N[0])
+    if has("equilateral"): return sqrt(3)/2*sqrt(4*P(M[0])/sqrt(3))
+    if has("\\tan"): return sqrt(N[1]**2-N[0]**2)/N[0]
+    if has("solid ball"): return Q(4, 3)*N[1]**3/N[0]**2
+    if has("trapezoid"): i, j, h = N; return (i+j)/2*sqrt(h**2-((j-i)/2)**2)
     raise ValueError(T)
 bad = []
 for q in QS:
@@ -82,6 +117,15 @@ for q in QS:
         if kind == "expr": hit = [i for i, z in enumerate(C) if all(abs(N(P(z).subs(x, n)-w.subs(x, n))) < 1e-9 for n in (20, 31))]
         if kind == "min": hit = [i for i, z in enumerate(C) if P(z) > w]
         if kind == "text": hit = [i for i, z in enumerate(C) if z == w]
+        if kind == "point": hit = [i for i, z in enumerate(C) if (lambda X, Y: Y > w[0].subs(x, X) and Y <= w[1].subs(x, X))(*eval(z[2:-2]))]
+        if kind == "set": hit = [i for i, z in enumerate(C) if sorted(int(v) for v in re.findall(r"-?\d+", z)) == w]
+        if kind == "factor": hit = [i for i, z in enumerate(C) if w.subs(x, solve(P(z), x)[0]) == 0]
+        if kind == "rows": hit = [i for i, z in enumerate(C) if all(P(z.split("=")[1]).subs(x, X) == Y for X, Y in w)]
+        if kind == "ends": hit = [i for i, z in enumerate(C) if all(eq(z[2:-2]).subs({x: X, y: Y}) == 0 for X, Y in w) and eq(z[2:-2]).subs({x: Q(w[0][0]+w[1][0], 2), y: Q(w[0][1]+w[1][1], 2)}) == -Q((w[0][0]-w[1][0])**2+(w[0][1]-w[1][1])**2, 4)]
+        if kind == "formula":      # put numbers in, and see which rearranged formula gives the number back
+            S_ = {v: symbols(v, positive=True) for v in "TSVEmpabn"}; X = {"T": 0, "S": 0, "V": 0, "E": 5, "m": 7, "p": 3, "a": 2, "b": 11, "n": 13}
+            def F_(z): z = re.sub(r"\\sqrt\{(\\frac\{.+?\}\{.+?\})\}", r"sqrt(\1)", z); z = re.sub(r"\\frac\{(.+?)\}\{(.+?)\}", r"((\1)/(\2))", z).replace("^", "**"); z = re.sub(r"(?<=[0-9A-Zmpabn)])(?=[A-Zmpabn(])", "*", z.replace("sqrt", "@")).replace("@", "sqrt"); return sympify(z, locals=S_)
+            L, G = w.split(" = "); X[L] = F_(G).subs({S_[v]: n for v, n in X.items()}); hit = [i for i, z in enumerate(C) if (lambda a, b: simplify(F_(b).subs({S_[v]: n for v, n in X.items()})-X[a]) == 0)(*z[2:-2].split(" = "))]
         ok = hit == [q["answer"]]
     else: ok = [i for i, z in enumerate(q["choices"]) if simplify(P(z)-v) == 0] == [q["answer"]]
     if not ok: bad.append((q["id"], v, q["answer"]))
