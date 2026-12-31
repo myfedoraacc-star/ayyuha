@@ -57,8 +57,7 @@ impl Gfx {
         let empty = gl.create_vertex_array().ok_or("vao")?;
         let key = prog(sh::MOON_VS, sh::MOON_FS)?;
         let moon = shadow_map(&gl).ok_or("shadows")?;
-        let mut g = Gfx { gl, canvas, moon, svp: [0.0; 16], hall, set, key, scene, floor, gem, sky, rain, spark, leaf, steam, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) };
-        if !hall { g.shadows([1.0, 4.0, -7.0], [-0.46, 0.74, 0.49], 24.0, &[]).ok_or("shadows")?; }
+        let g = Gfx { gl, canvas, moon, svp: [0.0; 16], hall, set, key, scene, floor, gem, sky, rain, spark, leaf, steam, blur, post, mesh, empty, ranges, hdr, samples, buf: None, size: (0, 0) };
         Ok(g)
     }
     /// The part of the model file that never moves.
@@ -167,7 +166,7 @@ impl Gfx {
         gl.use_program(Some(&p.p));
         for (i, s) in [src, &to[0].tex].into_iter().enumerate() {
             gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&to[i].fb)); gl.viewport(0, 0, to[i].w, to[i].h);
-            self.tex(p, "src", 0, s); self.f(p, "cut", if i == 0 { cut } else { 0.0 });
+            self.tex(p, "src", 0, s); self.f(p, "corners", (cut == 0.0 && i == 0) as i32 as f32); self.f(p, "cut", if i == 0 { cut } else { 0.0 });
             let d = spread / if i == 0 { to[0].w } else { to[0].h } as f32;
             self.v2(p, "step_", if i == 0 { d } else { 0.0 }, if i == 0 { 0.0 } else { d });
             gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
@@ -176,7 +175,7 @@ impl Gfx {
 
     pub fn draw(&mut self, f: &Frame, w: i32, h: i32) {
         if self.resize(w, h).is_none() { return; }
-        if self.hall { match self.set { Set::Office => self.shadows([0.0, 1.5, 0.0], [0.42, 0.80, 0.62], 6.5, &f.props), _ => self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props) }; }
+        match self.set { Set::Campus => self.shadows([1.0, 4.0, -7.0], [-0.46, 0.74, 0.49], 24.0, &f.props), Set::Office => self.shadows([0.0, 1.5, 0.0], [0.42, 0.80, 0.62], 6.5, &f.props), Set::Hall => self.shadows([f.hub[0], 1.5, -0.4], [-0.28, 0.84, 0.46], 6.5, &f.props) };
         let (gl, b) = (&self.gl, self.buf.as_ref().unwrap());
         let aspect = w as f32 / h as f32;
         let (tx, ty) = lens(aspect);
@@ -195,7 +194,7 @@ impl Gfx {
         gl.bind_vertex_array(Some(&self.empty));
         let p = &self.floor; self.begin(p, f, &vp); self.tex(p, "refl", 0, &b.refl.tex); self.v2(p, "res", w as f32, h as f32);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, FULL);
-        let p = &self.leaf; self.begin(p, f, &vp); gl.draw_arrays_instanced(Gl::TRIANGLES, 0, 6, match self.set { Set::Campus => 300, Set::Hall => 680, Set::Office => 0 });
+        let p = &self.leaf; self.begin(p, f, &vp); gl.draw_arrays_instanced(Gl::TRIANGLES, 0, 6, match self.set { Set::Campus => 9300, Set::Hall => 1750, Set::Office => 0 });
         self.gems(f, &vp, 1.0);
         gl.enable(Gl::BLEND); gl.blend_func(Gl::ONE, Gl::ONE); gl.depth_mask(false); gl.bind_vertex_array(Some(&self.empty));
         if !self.hall { self.begin(&self.rain, f, &vp); self.f(&self.rain, "fall", f.rain); gl.draw_arrays(Gl::LINES, 0, 1800); }
@@ -207,6 +206,7 @@ impl Gfx {
 
         gl.bind_framebuffer(Gl::READ_FRAMEBUFFER, Some(&b.scene)); gl.bind_framebuffer(Gl::DRAW_FRAMEBUFFER, Some(&b.resolved.fb));
         gl.blit_framebuffer(0, 0, w, h, 0, 0, w, h, Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT, Gl::NEAREST);
+        self.gl.use_program(Some(&self.blur.p)); self.tex(&self.blur, "depth", 1, &b.depth); self.f(&self.blur, "asp", aspect);
         self.blur(&b.resolved.tex, &b.soft, 0.0, 1.0);
         self.blur(&b.resolved.tex, &b.bloom, if self.hdr { 0.75 } else { 0.55 }, 1.25);
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.viewport(0, 0, w, h);
@@ -243,8 +243,8 @@ impl Gfx {
         gl.viewport(0, 0, SHADOW, SHADOW); gl.enable(Gl::DEPTH_TEST); gl.depth_func(Gl::LEQUAL); gl.depth_mask(true); gl.clear(Gl::DEPTH_BUFFER_BIT);
         gl.bind_vertex_array(Some(&self.mesh)); gl.use_program(Some(&self.key.p)); self.m4(&self.key, "svp", &self.svp);
         gl.enable(Gl::POLYGON_OFFSET_FILL); gl.polygon_offset(1.5, 3.0);
-        let still = [(self.place(), place([0.0; 3], 0.0, 0.0, 1.0))];
-        for ((at, n), m) in still.into_iter().chain(props.iter().map(|q| (self.ranges[2 + crate::rules::N + q.model], q.m))) { self.m4(&self.key, "m", &m); gl.draw_arrays(Gl::TRIANGLES, at, n); }
+        let still = [(self.place(), place([0.0; 3], 0.0, 0.0, 1.0), 0.0)];
+        for ((at, n), m, bend) in still.into_iter().chain(props.iter().map(|q| (self.ranges[2 + crate::rules::N + q.model], q.m, q.fx[0]))) { self.m4(&self.key, "m", &m); self.v2(&self.key, "fx", bend, 0.0); gl.draw_arrays(Gl::TRIANGLES, at, n); }
         gl.disable(Gl::POLYGON_OFFSET_FILL); gl.bind_framebuffer(Gl::FRAMEBUFFER, None); gl.delete_framebuffer(Some(&fb));
         Some(())
     }

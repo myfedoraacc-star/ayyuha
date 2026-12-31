@@ -216,18 +216,20 @@ const PATHS: [&[(f32, f32)]; 6] = [
     &[(-15.0, 5.4), (-12.0, 5.0), (-7.0, 5.2), (-6.9, 0.2), (-6.7, -3.4), (-3.4, -5.6), (3.6, -5.4), (9.8, -4.4)],
     &[(-3.6, 5.8), (-3.4, 4.2), (-3.7, 0.0), (-3.2, -3.4), (0.0, -4.6), (3.2, -3.4), (3.7, 0.0), (3.4, 4.2), (3.6, 5.8)],
 ];
-const COATS: [V3; 8] = [[0.62, 0.10, 0.08], [0.85, 0.58, 0.08], [0.08, 0.32, 0.36], [0.50, 0.46, 0.36], [0.12, 0.16, 0.44], [0.42, 0.13, 0.26], [0.14, 0.30, 0.14], [0.70, 0.30, 0.08]];
+const COATS: [V3; 8] = [[0.30, 0.055, 0.05], [0.42, 0.27, 0.07], [0.05, 0.13, 0.15], [0.30, 0.26, 0.19], [0.05, 0.07, 0.17], [0.19, 0.07, 0.11], [0.08, 0.13, 0.075], [0.34, 0.15, 0.06]];
+const BROLLY: [V3; 7] = [[0.035, 0.04, 0.05], [0.36, 0.04, 0.045], [0.05, 0.10, 0.26], [0.46, 0.31, 0.05], [0.03, 0.17, 0.16], [0.045, 0.045, 0.055], [0.30, 0.10, 0.17]];
 
 /// Everyone who has come back. One more student walks the campus for each stone found.
 pub fn residents(s: &mut Stage, counts: &[u32; N], t: f32) {
     let found = counts.iter().filter(|c| **c > 0).count(); let have = |i: usize| counts[i] > 0;
     for i in 0..found.min(16) {
         let pace = 0.95 + 0.4 * hash(i, 20.0); let walked = t * pace + 60.0 * hash(i, 21.0);
-        let (x, z, spin) = stroll(PATHS[i % PATHS.len()], walked); let step = walked * 3.6; let side = 0.35 * (hash(i, 22.0) - 0.5);
-        let m = place([x + side, 0.03 * (step * 2.0).cos().abs(), z + side], spin, 0.03, 0.94 + 0.12 * hash(i, 23.0)); let coat = COATS[i % COATS.len()];
+        let (x, z, spin) = stroll(PATHS[i % PATHS.len()], walked); let step = walked * 3.9; let side = 0.35 * (hash(i, 22.0) - 0.5);
+        // The hips drop as the legs part, so the standing foot stays on the ground.
+        let m = place([x + side, -0.09 * step.sin().powi(2), z + side], spin + 0.05 * step.sin(), 0.04, 0.94 + 0.12 * hash(i, 23.0)); let coat = COATS[i % COATS.len()];
         s.props.push(Prop { model: BODY, m, coat, fx: [0.0; 2] });
-        for (sx, ph) in [(-0.1, 0.0), (0.1, PI)] { s.solid(LEG, mul(&m, &place([sx, 0.8, 0.0], 0.0, (step + ph).sin() * 0.52, 1.0))); }
-        if i % 3 != 2 { s.props.push(Prop { model: UMBRELLA, m: mul(&m, &place([0.27, 1.75, -0.2], 0.4, 0.10, 1.0)), coat: COATS[(i * 3 + 1) % COATS.len()], fx: [0.0; 2] }); }
+        for (sx, ph) in [(-0.1, 0.0), (0.1, PI)] { s.props.push(Prop { model: LEG, m: mul(&m, &place([sx, 0.8, 0.0], 0.0, (step + ph).sin() * 0.52, 1.0)), coat: [1.0; 3], fx: [0.10 + 0.95 * (step + ph).cos().max(0.0), 0.0] }); }
+        if i % 3 != 2 { s.props.push(Prop { model: UMBRELLA, m: mul(&m, &place([0.27, 1.75, -0.2], 0.4, 0.10, 1.0)), coat: BROLLY[i % BROLLY.len()], fx: [0.0; 2] }); }
     }
     if found >= 2 { s.solid(CAT, place([1.35, 0.38, 2.05], 0.6 + 0.25 * (t * 0.3).sin(), 0.0, 1.15)); }
     if have(AMBER) { for i in 0..6 { let an = i as f32 * 1.9 + t * 0.03; s.solid(LANTERN, place([an.sin() * (6.0 + i as f32), 5.6 + (i % 3) as f32 * 1.1 + 0.3 * (t * 0.4 + an).sin(), an.cos() * 5.0 - 5.0], t * 0.2 + an, 0.0, 0.8)); } }

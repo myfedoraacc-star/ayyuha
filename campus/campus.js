@@ -797,12 +797,12 @@ let wasm_bindgen = (function(exports) {
             },
             __wbindgen_generic_0000000000000001: function(arg0, arg1) {
                 // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [F64], shim_idx: 10, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-                const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5e126738cf968927___convert__closures_____invoke___f64______true_);
+                const ret = makeMutClosure(arg0, arg1, wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___f64______true_);
                 return ret;
             },
             __wbindgen_generic_0000000000000002: function(arg0, arg1) {
                 // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 9, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-                const ret = makeMutClosure(arg0, arg1, wasm_bindgen_5e126738cf968927___convert__closures_____invoke___web_sys_5e803fc2cdece4c2___features__gen_Event__Event______true_);
+                const ret = makeMutClosure(arg0, arg1, wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___web_sys_bf07e48d569b7bde___features__gen_Event__Event______true_);
                 return ret;
             },
             __wbindgen_generic_0000000000000003: function(arg0) {
@@ -830,12 +830,12 @@ let wasm_bindgen = (function(exports) {
         };
     }
 
-    function wasm_bindgen_5e126738cf968927___convert__closures_____invoke___web_sys_5e803fc2cdece4c2___features__gen_Event__Event______true_(arg0, arg1, arg2) {
-        wasm.wasm_bindgen_5e126738cf968927___convert__closures_____invoke___web_sys_5e803fc2cdece4c2___features__gen_Event__Event______true_(arg0, arg1, arg2);
+    function wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___web_sys_bf07e48d569b7bde___features__gen_Event__Event______true_(arg0, arg1, arg2) {
+        wasm.wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___web_sys_bf07e48d569b7bde___features__gen_Event__Event______true_(arg0, arg1, arg2);
     }
 
-    function wasm_bindgen_5e126738cf968927___convert__closures_____invoke___f64______true_(arg0, arg1, arg2) {
-        wasm.wasm_bindgen_5e126738cf968927___convert__closures_____invoke___f64______true_(arg0, arg1, arg2);
+    function wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___f64______true_(arg0, arg1, arg2) {
+        wasm.wasm_bindgen_ab9a91ab68e8acac___convert__closures_____invoke___f64______true_(arg0, arg1, arg2);
     }
 
     const CampusFinalization = (typeof FinalizationRegistry === 'undefined')
